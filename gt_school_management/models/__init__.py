@@ -1,3 +1,4 @@
 from . import core
 from . import admission
 from . import academic
+from . import fees

@@ -69,3 +69,11 @@ access_attendance_line_p,Attendance Register,gt.school.attendance.line,group_pri
 access_correction_,Attendance Corrections,gt.school.correction,,crud,"[('company_id','=',company_id)]"
 access_correction_t,Attendance Corrections,gt.school.correction,group_teacher,cr,"[('line_id.sheet_id.teacher_id.user_id','=',user.id)]"
 access_correction_p,Attendance Corrections,gt.school.correction,group_principal,r,
+access_plan_,Fee Plans,gt.school.plan,,crud,"[('company_id','=',company_id)]"
+access_plan_f,Fee Plans,gt.school.plan,group_finance,cr,
+access_billing_,Billing Review,gt.school.billing,,crud,"[('company_id','=',company_id)]"
+access_billing_f,Billing Review,gt.school.billing,group_finance,cr,
+access_charge_,Fee Statements,gt.school.charge,,crud,"[('company_id','=',company_id)]"
+access_charge_f,Fee Statements,gt.school.charge,group_finance,ru,
+access_document_,Invoice History,gt.school.document,,crud,"[('company_id','=',company_id)]"
+access_document_f,Invoice History,gt.school.document,group_finance,r,

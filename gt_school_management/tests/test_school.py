@@ -118,3 +118,38 @@ class TestSchool(TransactionCase):
         with self.assertRaises(ValidationError): self.m('slot').create(v)
         self.m('slot').create(dict(v,from_minute=540,to_minute=600))
 
+
+    def bill(self,e,total=30000):
+        f=self.users['finance']
+        f.write({'group_ids':[Command.link(self.env.ref('account.group_account_manager').id)]})
+        if not self.school.chart_template:
+            self.env['account.chart.template'].try_loading('generic_coa',self.school,install_demo=False)
+        product=self.env['product.product'].create(dict(name='Tuition',type='service',taxes_id=[Command.clear()]))
+        plan=self.m('plan','finance').create(dict(name='Tuition',category='Tuition',period='Annual',
+            date=e.start,year_id=e.year_id.id,grade_id=e.section_id.grade_id.id,product_id=product.id,
+            term_id=self.env.ref('account.account_payment_term_immediate').id,amount=total))
+        batch=self.m('billing','finance').create(dict(plan_id=plan.id,enrollment_ids=[Command.set(e.ids)]))
+        batch.action_generate()
+        with self.assertRaises(ValidationError): batch.action_generate()
+        c=self.m('charge','finance').search([('enrollment_id','=',e.id)])
+        c.move_id.action_post()
+        return c
+
+    def pay(self,c,amount):
+        m=c.move_id
+        bank=m.env['account.journal'].search([('company_id','=',m.company_id.id),('type','=','bank')],limit=1)
+        bank.inbound_payment_method_line_ids[:1].payment_account_id=bank.default_account_id
+        w=m.env['account.payment.register'].with_context(active_model='account.move',active_ids=m.ids).create(
+            dict(amount=amount,journal_id=bank.id))
+        return w._create_payments()
+
+    def test_bill(self):
+        c=self.bill(self.admit())
+        self.assertEqual(c._summary()['outstanding'],30000)
+        with self.assertRaises(AccessError): c.move_id.copy()
+        self.pay(c,20000)
+        self.assertEqual(c._summary()['outstanding'],10000)
+        self.assertEqual(c._summary()['cash'],20000)
+        self.year.action_close()
+        self.pay(c,10000)
+        self.assertEqual(c._summary()['outstanding'],0)
