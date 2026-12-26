@@ -61,7 +61,7 @@ access_calendar_a,School Calendar,gt.school.calendar,group_admin,cr,
 access_calendar_p,School Calendar,gt.school.calendar,group_principal,r,
 access_calendar_t,School Calendar,gt.school.calendar,group_teacher,r,
 access_attendance_sheet_,Daily Attendance,gt.school.attendance.sheet,,crud,"[('company_id','=',company_id)]"
-access_attendance_sheet_t,Daily Attendance,gt.school.attendance.sheet,group_teacher,cr,"[('teacher_id.user_id','=',user.id)]"
+access_attendance_sheet_t,Daily Attendance,gt.school.attendance.sheet,group_teacher,cru,"[('teacher_id.user_id','=',user.id)]"
 access_attendance_sheet_p,Daily Attendance,gt.school.attendance.sheet,group_principal,r,
 access_attendance_line_,Attendance Register,gt.school.attendance.line,,crud,"[('company_id','=',company_id)]"
 access_attendance_line_t,Attendance Register,gt.school.attendance.line,group_teacher,ru,"[('sheet_id.teacher_id.user_id','=',user.id)]"
@@ -109,3 +109,5 @@ access_passengers_,Passenger Lists,gt.school.passengers,,crud,"[('company_id','=
 access_passengers_b,Passenger Lists,gt.school.passengers,group_transport,cr,"[('route_id.user_id','=',user.id)]"
 access_passengers_p,Passenger Lists,gt.school.passengers,group_principal,cr,
 reminder_school,Reminder,gt.school.reminder,,crud,"[('company_id','=',company_id)]"
+access_due_scope,Due school,gt.school.due,,crud,"[('company_id','=',company_id)]"
+access_due_principal,Due summary,gt.school.due,group_principal,r,

@@ -1,6 +1,8 @@
 from odoo import api, models, _
 from .core import F, choices, link, require, MODULE
 from .fees import finance
+from odoo.exceptions import UserError
+from odoo import tools
 
 
 class Section(models.Model):
@@ -35,7 +37,12 @@ class Section(models.Model):
                 s[key]=counts.get(s,0)
         for s in self:
             s.late=0
-        if self.env.user.has_group(MODULE+'group_finance') and self.env.user.has_group('account.group_account_invoice'):
+        if self.env.user.has_group(MODULE+'group_principal'):
+            counts=dict(self._school('due')._read_group([('section_id','in',self.ids),('maturity','<',self._today())],
+                                                       ['section_id'],['__count']))
+            for s in self:
+                s.late=counts.get(s,0)
+        elif self.env.user.has_group(MODULE+'group_finance') and self.env.user.has_group('account.group_account_invoice'):
             for c,lines in self._late_lines().items():
                 s=c.enrollment_id.section_id
                 s.late+=len(lines)
@@ -64,6 +71,10 @@ class Section(models.Model):
     def action_late(self):
         self.ensure_one()
         self.check_access('read')
+        if self.env.user.has_group(MODULE+'group_principal') and not (
+                self.env.user.has_group(MODULE+'group_finance') and self.env.user.has_group('account.group_account_invoice')):
+            return dict(type='ir.actions.act_window',name=_('Overdue installments'),res_model='gt.school.due',
+                view_mode='list',domain=[('section_id','=',self.id),('maturity','<',self._today())])
         return dict(type='ir.actions.act_window',name=_('Overdue installments'),res_model='account.move.line',
             view_mode='list,form',domain=[('id','in',[l.id for rows in self._late_lines().values() for l in rows])])
 
@@ -99,7 +110,7 @@ class PassengerList(models.Model):
     def print_values(self):
         self.ensure_one()
         self.check_access('read')
-        rows=self._school('rider').search([('route_id','=',self.route_id.id),('direction','=',self.direction),
+        rows=self._school('rider').search([('cancelled','=',False),('route_id','=',self.route_id.id),('direction','=',self.direction),
                                           ('start','<=',self.date),('end','>=',self.date)])
         return f'{self.route_id.name} · {self.date} · {self.direction}',[_('Stop'),_('Passenger')],[
             (r.stop_id.name,r.name) for r in rows.sorted(lambda r:r.stop_id.sequence)]
@@ -111,6 +122,7 @@ class Rider(models.Model):
     def print_values(self):
         self.ensure_one()
         self.check_access('read')
+        require(not self.cancelled, _('The allocation was cancelled.'))
         return self.route_id.name,[_('Passenger'),_('Stop'),_('From'),_('Through')],[
             (self.name,self.stop_id.name,self.start,self.end)]
 
@@ -140,7 +152,7 @@ class Charge(models.Model):
             for c in rows]
 
     def _sync_tasks(self):
-        owner=self.plan_id.owner_id.sudo()
+        owner=(self.owner_id or self.plan_id.owner_id).sudo()
         require(owner.active and self.company_id in owner.company_ids and owner.has_group(MODULE+'group_finance')
                 and owner.has_group('account.group_account_invoice'), _('Configure a valid school finance owner.'))
         due=self._due_lines(self._today())
@@ -164,13 +176,20 @@ class Charge(models.Model):
 
     @api.model
     def _cron_overdue(self):
+        failures=[]
         for school in self.env['res.company'].search([]):
             model=self.with_company(school)
             rows=model.search([('company_id','=',school.id)],order='checked asc nulls first,id',limit=100)
             if rows:
                 model._serialize()
                 for c in rows:
-                    c._sync_tasks()
+                    try:
+                        with self.env.cr.savepoint():
+                            c._sync_tasks()
+                    except (ValueError, UserError):
+                        failures.append((school.id,c.id))
+        if failures:
+            raise UserError(_('Review finance owners and activities for school and charge IDs %s', failures))
 
 
 class Reminder(models.Model):
@@ -184,3 +203,28 @@ class Reminder(models.Model):
     line_id = F.Many2one('account.move.line',required=True,ondelete='cascade')
     activity_id = F.Many2one('mail.activity',ondelete='set null')
     _single = models.Constraint('UNIQUE(line_id)', 'Duplicate installment task.')
+
+
+class Due(models.Model):
+    _name = 'gt.school.due'
+    _description = 'Installment summary'
+    _rec_name = 'section_id'
+    _auto = False
+
+    company_id = F.Many2one('res.company', readonly=True)
+    section_id = F.Many2one('gt.school.section', readonly=True)
+    maturity = F.Date(readonly=True)
+    period = F.Char(readonly=True)
+
+    def init(self):
+        tools.drop_view_if_exists(self.env.cr, self._table)
+        self.env.cr.execute('''
+            CREATE VIEW gt_school_due AS
+            SELECT l.id, c.company_id, e.section_id, l.date_maturity AS maturity, c.period
+              FROM gt_school_charge c
+              JOIN gt_school_enrollment e ON e.id=c.enrollment_id AND e.company_id=c.company_id
+              JOIN account_move_line l ON l.move_id=c.move_id AND l.company_id=c.company_id
+              JOIN account_account a ON a.id=l.account_id
+             WHERE a.account_type='asset_receivable' AND l.parent_state='posted'
+               AND l.amount_residual>0 AND l.date_maturity IS NOT NULL
+        ''')

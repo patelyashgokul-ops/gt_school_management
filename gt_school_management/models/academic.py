@@ -38,6 +38,18 @@ class Assignment(models.Model):
         for r in self:
             r.name = f'{r.teacher_id.display_name} / {r.section_id.name} / {r.subject_id.name}'
 
+    def _before(self, vals):
+        if 'end' in vals:
+            day=F.Date.to_date(vals['end'])
+            model='attendance.sheet' if self.role=='class_teacher' else 'exam.subject'
+            domain=[('teacher_id','=',self.teacher_id.id)]
+            if self.role=='class_teacher':
+                domain.extend([('section_id','=',self.section_id.id),('date','>',day),('date','<=',self.end)])
+            else:
+                domain.extend([('exam_id.section_id','=',self.section_id.id),('subject_id','=',self.subject_id.id),
+                               ('exam_id.date','>',day),('exam_id.date','<=',self.end)])
+            require(not self._school(model).sudo().search_count(domain), _('Existing records require this assignment.'))
+
     def _validate(self):
         self.section_id.year_id._open(self.start,self.end)
         self.teacher_id._validate()
@@ -110,6 +122,11 @@ class Sheet(models.Model):
     state = choices('draft final',default='draft')
     line_ids = F.One2many('gt.school.attendance.line','sheet_id')
     _daily = models.Constraint('UNIQUE(section_id,date)', 'Attendance already exists.')
+
+    def _before(self, vals):
+        for command in vals.get('line_ids', []):
+            require(command[0]==1 and command[1] in self.line_ids.ids and set(command[2])=={'status'},
+                    _('Edit only the marks on this sheet.'))
 
     def _eligible(self):
         y = self.section_id.year_id

@@ -26,7 +26,15 @@ class Section(models.Model):
 
     def _validate(self):
         super()._validate()
-        require(self._seats() >= 0, _('Capacity is below existing commitments.'))
+        events={}
+        for e in self._school('enrollment').sudo().search([('section_id','=',self.id)]):
+            first,last=e.start.toordinal(),e.end.toordinal()+1
+            events[first]=events.get(first,0)+1
+            events[last]=events.get(last,0)-1
+        occupied=0
+        for d in sorted(events):
+            occupied+=events[d]
+            require(occupied<=self.capacity, _('Capacity is below existing commitments.'))
 
 
 class Admission(models.Model):
