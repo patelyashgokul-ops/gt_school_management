@@ -57,8 +57,8 @@ class School(models.AbstractModel):
         self._school('event')._insert(dict(actor_id=self.env.uid, resource=self._name,
                                            record_id=self.id, name=change, reason=reason))
 
-    def _transition(self, state, reason=None, **vals):
-        self._event('%s → %s' % (self.state, state), reason)
+    def _transition(self, state, audit_reason=None, **vals):
+        self._event('%s → %s' % (self.state, state), audit_reason)
         self._set(state=state, **vals)
         return True
 
@@ -245,4 +245,5 @@ class Section(models.Model):
     def _before(self, vals):
         require(self.year_id.state != 'closed' and ('unlink' not in vals or self.year_id.state == 'draft'),
                 _('Section is protected.'))
+
 

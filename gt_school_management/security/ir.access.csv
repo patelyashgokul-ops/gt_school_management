@@ -77,3 +77,15 @@ access_charge_,Fee Statements,gt.school.charge,,crud,"[('company_id','=',company
 access_charge_f,Fee Statements,gt.school.charge,group_finance,ru,
 access_document_,Invoice History,gt.school.document,,crud,"[('company_id','=',company_id)]"
 access_document_f,Invoice History,gt.school.document,group_finance,r,
+access_exam_,Examinations,gt.school.exam,,crud,"[('company_id','=',company_id)]"
+access_exam_p,Examinations,gt.school.exam,group_principal,cru,
+access_exam_t,Examinations,gt.school.exam,group_teacher,r,"[('subject_ids.teacher_id.user_id','=',user.id)]"
+access_exam_subject_,Exam Subjects,gt.school.exam.subject,,crud,"[('company_id','=',company_id)]"
+access_exam_subject_p,Exam Subjects,gt.school.exam.subject,group_principal,cr,
+access_exam_subject_t,Exam Subjects,gt.school.exam.subject,group_teacher,r,"[('teacher_id.user_id','=',user.id)]"
+access_mark_,Mark Entry,gt.school.mark,,crud,"[('company_id','=',company_id)]"
+access_mark_p,Mark Entry,gt.school.mark,group_principal,r,
+access_mark_t,Mark Entry,gt.school.mark,group_teacher,ru,"[('subject_id.teacher_id.user_id','=',user.id)]"
+access_result_version_,Published Results,gt.school.result.version,,crud,"[('company_id','=',company_id)]"
+access_result_version_p,Published Results,gt.school.result.version,group_principal,r,
+access_result_version_r,Published Results,gt.school.result.version,group_registrar,r,

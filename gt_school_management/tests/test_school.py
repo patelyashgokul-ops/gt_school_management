@@ -8,6 +8,7 @@ class TestSchool(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.school = cls.env.company
+        cls.school.currency_id = cls.env.ref('base.INR')
         cls.other = cls.env['res.company'].create({'name':'Other Academy'})
         cls.users = {}
         for role in 'admin principal registrar finance teacher transport employee portal'.split():
@@ -153,3 +154,31 @@ class TestSchool(TransactionCase):
         self.year.action_close()
         self.pay(c,10000)
         self.assertEqual(c._summary()['outstanding'],0)
+
+    def publish(self,e):
+        self.assign()
+        exam=self.m('exam','principal').create(dict(name='Final',section_id=e.section_id.id,date=e.start))
+        sub=self.m('exam.subject','principal').create(dict(exam_id=exam.id,subject_id=self.math.id,
+                                                       teacher_id=self.teacher.id,maximum=100))
+        with self.assertRaises(ValidationError): exam.action_submit()
+        mark=sub.mark_ids.with_user(self.users['teacher'])
+        mark.write(dict(score=82,status='scored'))
+        exam.action_submit()
+        exam.action_publish()
+        return exam,mark
+
+    def test_results(self):
+        e=self.admit()
+        exam,mark=self.publish(e)
+        versions=self.m('result.version','principal')
+        self.assertEqual(versions._latest(e)[0].percentage,'82%')
+        with self.assertRaises(ValidationError): mark.write({'score':0})
+        exam.write({'reason':'Recheck'})
+        exam.action_revise()
+        mark.write({'score':0})
+        self.assertEqual(versions._latest(e)[0].percentage,'82%')
+        exam.action_submit()
+        exam.action_publish()
+        self.assertEqual(versions._latest(e)[0].percentage,'0%')
+        self.assertEqual(versions.search_count([]),2)
+
