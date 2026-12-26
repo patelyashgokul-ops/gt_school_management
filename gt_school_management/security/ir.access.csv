@@ -27,3 +27,20 @@ access_subject_p,Subjects,gt.school.subject,group_principal,r,
 access_event_,Audit Events,gt.school.event,,crud,"[('company_id','=',company_id)]"
 access_event_p,Audit Events,gt.school.event,group_principal,r,
 access_event_a,Audit Events,gt.school.event,group_admin,r,
+access_student_,Students,gt.school.student,,crud,"[('company_id','=',company_id)]"
+access_student_r,Students,gt.school.student,group_registrar,cru,
+access_student_p,Students,gt.school.student,group_principal,r,
+access_student_f,Students,gt.school.student,group_finance,r,
+access_admission_,Applications,gt.school.admission,,crud,"[('company_id','=',company_id)]"
+access_admission_r,Applications,gt.school.admission,group_registrar,cru,
+access_admission_p,Applications,gt.school.admission,group_principal,r,
+access_enrollment_,Section Roster,gt.school.enrollment,,crud,"[('company_id','=',company_id)]"
+access_enrollment_r,Section Roster,gt.school.enrollment,group_registrar,r,
+access_enrollment_p,Section Roster,gt.school.enrollment,group_principal,r,
+access_enrollment_f,Section Roster,gt.school.enrollment,group_finance,r,
+access_withdrawal_,Withdrawals,gt.school.withdrawal,,crud,"[('company_id','=',company_id)]"
+access_withdrawal_r,Withdrawals,gt.school.withdrawal,group_registrar,cr,
+access_withdrawal_p,Withdrawals,gt.school.withdrawal,group_principal,r,
+access_guardian_link_,Guardian Access,gt.school.guardian.link,,crud,"[('company_id','=',company_id)]"
+access_guardian_link_r,Guardian Access,gt.school.guardian.link,group_registrar,cru,
+access_guardian_link_p,Guardian Access,gt.school.guardian.link,group_principal,ru,

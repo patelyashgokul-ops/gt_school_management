@@ -53,3 +53,32 @@ class TestSchool(TransactionCase):
         with self.assertRaises((ValidationError,AccessError)):
             self.m('section').create(dict(code='b',year_id=self.year.id,grade_id=grade.id,capacity=1))
 
+
+    def admit(self, number='S-007', name='Meera'):
+        a = self.m('admission','registrar').create(dict(number=number,name=name,section_id=self.section.id,
+            start=self.year.start,payer_id=self.school.partner_id.id,verified=True))
+        a.action_review()
+        a.action_admit()
+        a.action_admit()
+        return a.enrollment_id
+
+    def guardian(self,e):
+        u=self.users['portal']
+        g=self.m('guardian.link','registrar').create(dict(student_id=e.student_id.id,user_id=u.id,
+            partner_id=u.partner_id.id,relationship='Parent',start='2025-01-01',end='2030-01-01',
+            year_ids=[Command.set([e.year_id.id])],academic=True,fees=True,reason='Verified'))
+        g.with_user(self.users['principal']).action_approve()
+        return g
+
+    def test_admit(self):
+        e=self.admit()
+        g=self.guardian(e)
+        with self.assertRaises(AccessError):
+            self.m('enrollment','portal').search([])
+        self.admit('S-008')
+        with self.assertRaises(ValidationError):
+            self.admit('S-009')
+        self.assertEqual(self.m('student','registrar').search_count([]),2)
+        self.m('withdrawal','registrar').create(dict(enrollment_id=e.id,date=e.start,reason='Moved')).action_withdraw()
+        self.assertEqual(g.state,'draft')
+        self.assertEqual(e.end,e.start)
