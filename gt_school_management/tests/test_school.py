@@ -50,7 +50,7 @@ class SchoolFixture:
             self.assignment=self.m('assignment').create(dict(teacher_id=self.teacher.id,section_id=self.section.id,
                 role=role,subject_id=self.math.id,start=self.year.start,end=self.year.end))
 
-    def bill(self,e,total=30000):
+    def bill(self,e,total=30000,term=None):
         f=self.users['finance']
         f.write({'group_ids':[Command.link(self.env.ref('account.group_account_manager').id)]})
         if not self.school.chart_template:
@@ -58,7 +58,7 @@ class SchoolFixture:
         product=self.env['product.product'].create(dict(name='Tuition',type='service',taxes_id=[Command.clear()]))
         plan=self.m('plan','finance').create(dict(name='Tuition',category='Tuition',period='Annual',
             date=e.start,year_id=e.year_id.id,grade_id=e.section_id.grade_id.id,product_id=product.id,
-            term_id=self.env.ref('account.account_payment_term_immediate').id,amount=total))
+            term_id=(term or self.env.ref('account.account_payment_term_immediate')).id,amount=total))
         batch=self.m('billing','finance').create(dict(plan_id=plan.id,enrollment_ids=[Command.set(e.ids)]))
         batch.action_generate()
         with self.assertRaises(ValidationError): batch.action_generate()
@@ -224,6 +224,81 @@ class TestSchool(SchoolFixture, TransactionCase):
 
 
 
+
+    def test_credit(self):
+        c=self.bill(self.admit())
+        move=c.move_id
+        credit=move._reverse_moves()
+        credit.action_post()
+        self.assertEqual(c._summary()['credit'],30000)
+        self.assertEqual(c._summary()['outstanding'],30000)
+        (move+credit).line_ids.filtered(lambda l:l.account_type=='asset_receivable').reconcile()
+        self.assertEqual(c._summary()['outstanding'],0)
+        self.assertEqual(c._summary()['adjustments'],30000)
+        self.assertEqual(c._summary()['cash'],0)
+
+    def test_unmatch(self):
+        c=self.bill(self.admit())
+        payment=self.pay(c,20000)
+        lines=c.move_id.line_ids.filtered(lambda l:l.account_type=='asset_receivable')
+        lines.remove_move_reconcile()
+        self.assertEqual(c._summary()['cash'],0)
+        self.assertEqual(c._summary()['outstanding'],30000)
+        (lines+payment.move_id.line_ids.filtered(lambda l:l.account_type=='asset_receivable')).reconcile()
+        self.assertEqual(c._summary()['outstanding'],10000)
+
+    def test_terms(self):
+        from unittest.mock import patch
+        import datetime
+        e=self.admit()
+        term=self.env['account.payment.term'].create(dict(name='Two halves',line_ids=[
+            Command.create(dict(value='percent',value_amount=50,nb_days=1)),
+            Command.create(dict(value='percent',value_amount=50,nb_days=31))]))
+        c=self.bill(e,20000,term)
+        with patch.object(type(c),'_today',return_value=datetime.date(2026,2,1)):
+            self.assertEqual(c._summary()['overdue'],10000)
+            self.assertEqual(c._summary()['outstanding'],20000)
+
+    def test_denials(self):
+        e=self.admit()
+        self.assign()
+        from odoo.exceptions import UserError
+        for role in ('portal','teacher','transport','employee'):
+            with self.assertRaises(AccessError):
+                self.m('enrollment',role).browse(e.id).read(['name'])
+        with self.assertRaises(AccessError):
+            self.m('admission','teacher').create({})
+        with self.assertRaises(AccessError):
+            self.m('event','principal').search([],limit=1).write({'name':'altered'})
+        with self.assertRaises(AccessError):
+            e.unlink()
+        with self.assertRaises(ValidationError):
+            self.m('attendance.sheet','teacher').create(dict(section_id=e.section_id.id,date='2026-01-04'))
+        with self.assertRaises(UserError):
+            self.m('admission','registrar').with_context(default_state='admitted').create(dict(name='X',number='X'))
+
+    def test_masked_family(self):
+        e=self.admit()
+        g=self.guardian(e)
+        principal=self.users['principal']
+        api=self.m('guardian.link','portal')
+        self.assertTrue(api._family_page(e.id)['row']['academic'])
+        g.with_user(principal).action_expire()
+        self.assertFalse(api._family_page(e.id))
+        self.assertFalse(self.m('guardian.link','employee')._family_page(e.id))
+
+    def test_replacement(self):
+        c=self.bill(self.admit())
+        old=c.move_id
+        old.button_draft()
+        old.button_cancel()
+        c.write({'reason':'Correct cancelled invoice'})
+        c.action_replace()
+        self.assertNotEqual(c.move_id,old)
+        with self.assertRaises(ValidationError): old.button_draft()
+        self.assertEqual(self.m('document','finance').search_count([('charge_id','=',c.id)]),2)
+
+
 class TestSchoolPortal(SchoolFixture, HttpCase):
     def test_family(self):
         e=self.admit()
@@ -263,3 +338,4 @@ class TestSchoolPortal(SchoolFixture, HttpCase):
         self.assertIn('Meera',str(sec.print_values()))
         with self.assertRaises(AccessError):
             self.section.with_user(self.users['portal']).print_values()
+
