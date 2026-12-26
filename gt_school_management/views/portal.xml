@@ -1,0 +1,52 @@
+<odoo>
+ <template id="school_entry" inherit_id="portal.portal_my_home" name="School access">
+  <xpath expr="//div[hasclass('o_portal_my_home')]" position="inside">
+   <a t-if="school_count" href="/my/school" class="btn btn-primary my-3">My School <span class="badge bg-white text-dark" t-out="school_count"/></a>
+  </xpath>
+ </template>
+ <template id="family" name="My School">
+  <t t-call="portal.portal_layout">
+   <main class="container py-4" style="max-width:960px">
+    <h1>My School</h1>
+    <nav class="d-flex gap-2 flex-wrap mb-4 d-print-none" aria-label="Child and year">
+     <a t-foreach="options" t-as="opt" t-att-href="'/my/school/%s'%opt['id']"
+        t-att-class="'btn btn-primary' if opt['id']==row['id'] else 'btn btn-outline-secondary'">
+      <t t-out="opt['child']"/> · <t t-out="opt['year']"/>
+     </a>
+    </nav>
+    <h2 t-out="row['child']"/>
+    <p><t t-out="row['school']"/> · <t t-out="row['year']"/> <span t-if="row['past']" class="badge text-bg-secondary">Historical year</span></p>
+    <div class="row g-3">
+     <section t-if="row['academic']" class="col-md">
+      <div class="border rounded p-3">
+       <h3>Attendance</h3><p class="fs-4 text-primary" t-out="row['attendance']"/>
+       <h3>Published results</h3>
+       <p t-if="not row['results']">No published results</p>
+       <div t-foreach="row['results']" t-as="r"><strong t-out="r[0]"/> <span t-out="r[2] or ''"/><p t-out="r[1]"/></div>
+      </div>
+     </section>
+     <section t-if="row['fees']" class="col-md">
+      <div class="border rounded p-3">
+       <h3>Fees</h3>
+       <p t-if="not row['amounts']">Unbilled year</p>
+       <t t-else="">
+        <t t-set="a" t-value="row['amounts']"/>
+        <dl class="row">
+         <dt class="col-7">Billed</dt><dd class="col-5" t-out="a['billed']"/>
+         <dt class="col-7">Verified payments</dt><dd class="col-5" t-out="a['cash']"/>
+         <dt class="col-7">Pending</dt><dd class="col-5" t-out="a['pending']"/>
+         <dt class="col-7">Adjustments</dt><dd class="col-5" t-out="a['adjustments']"/>
+         <dt class="col-7">Unused credit</dt><dd class="col-5" t-out="a['credit']"/>
+         <dt class="col-7">Outstanding</dt><dd class="col-5 fw-bold" t-out="a['outstanding']"/>
+         <dt class="col-7">Overdue</dt><dd class="col-5" t-out="a['overdue']"/>
+        </dl>
+        <p t-if="row['review']">Some entries need finance review.</p>
+       </t>
+       <p t-if="row['prior']">Earlier authorized years · <strong t-out="row['prior']"/></p>
+      </div>
+     </section>
+    </div>
+   </main>
+  </t>
+ </template>
+</odoo>

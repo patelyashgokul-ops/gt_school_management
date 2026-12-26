@@ -1,9 +1,9 @@
-from odoo.tests import TransactionCase, new_test_user
+from odoo.tests import TransactionCase, new_test_user, HttpCase
 from odoo.exceptions import AccessError, ValidationError
 from odoo import Command
 
 
-class TestSchool(TransactionCase):
+class SchoolFixture:
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -27,6 +27,77 @@ class TestSchool(TransactionCase):
         self.section = self.m('section').create(dict(code='a',year_id=self.year.id,grade_id=self.grade.id,capacity=2))
         self.year.action_open()
 
+    def admit(self, number='S-007', name='Meera'):
+        a = self.m('admission','registrar').create(dict(number=number,name=name,section_id=self.section.id,
+            start=self.year.start,payer_id=self.school.partner_id.id,verified=True))
+        a.action_review()
+        a.action_admit()
+        a.action_admit()
+        return a.enrollment_id
+
+    def guardian(self,e):
+        u=self.users['portal']
+        g=self.m('guardian.link','registrar').create(dict(student_id=e.student_id.id,user_id=u.id,
+            partner_id=u.partner_id.id,relationship='Parent',start='2025-01-01',end='2030-01-01',
+            year_ids=[Command.set([e.year_id.id])],academic=True,fees=True,reason='Verified'))
+        g.with_user(self.users['principal']).action_approve()
+        return g
+
+    def assign(self):
+        self.teacher = self.m('teacher').create(dict(user_id=self.users['teacher'].id))
+        self.math = self.m('subject').create(dict(code='M',name='Maths'))
+        for role in ['class_teacher','subject_teacher']:
+            self.assignment=self.m('assignment').create(dict(teacher_id=self.teacher.id,section_id=self.section.id,
+                role=role,subject_id=self.math.id,start=self.year.start,end=self.year.end))
+
+    def bill(self,e,total=30000):
+        f=self.users['finance']
+        f.write({'group_ids':[Command.link(self.env.ref('account.group_account_manager').id)]})
+        if not self.school.chart_template:
+            self.env['account.chart.template'].try_loading('generic_coa',self.school,install_demo=False)
+        product=self.env['product.product'].create(dict(name='Tuition',type='service',taxes_id=[Command.clear()]))
+        plan=self.m('plan','finance').create(dict(name='Tuition',category='Tuition',period='Annual',
+            date=e.start,year_id=e.year_id.id,grade_id=e.section_id.grade_id.id,product_id=product.id,
+            term_id=self.env.ref('account.account_payment_term_immediate').id,amount=total))
+        batch=self.m('billing','finance').create(dict(plan_id=plan.id,enrollment_ids=[Command.set(e.ids)]))
+        batch.action_generate()
+        with self.assertRaises(ValidationError): batch.action_generate()
+        c=self.m('charge','finance').search([('enrollment_id','=',e.id)])
+        c.move_id.action_post()
+        return c
+
+    def pay(self,c,amount):
+        m=c.move_id
+        bank=m.env['account.journal'].search([('company_id','=',m.company_id.id),('type','=','bank')],limit=1)
+        bank.inbound_payment_method_line_ids[:1].payment_account_id=bank.default_account_id
+        w=m.env['account.payment.register'].with_context(active_model='account.move',active_ids=m.ids).create(
+            dict(amount=amount,journal_id=bank.id))
+        return w._create_payments()
+
+    def publish(self,e):
+        self.assign()
+        exam=self.m('exam','principal').create(dict(name='Final',section_id=e.section_id.id,date=e.start))
+        sub=self.m('exam.subject','principal').create(dict(exam_id=exam.id,subject_id=self.math.id,
+                                                       teacher_id=self.teacher.id,maximum=100))
+        with self.assertRaises(ValidationError): exam.action_submit()
+        mark=sub.mark_ids.with_user(self.users['teacher'])
+        mark.write(dict(score=82,status='scored'))
+        exam.action_submit()
+        exam.action_publish()
+        return exam,mark
+
+    def promote(self,e):
+        year=self.m('year').create(dict(name='2027-28',code='y8',start='2027-01-01',end='2027-12-31'))
+        grade=self.m('grade').create(dict(name='Grade 8',code='G8',sequence=20))
+        sec=self.m('section').create(dict(year_id=year.id,grade_id=grade.id,code='A',capacity=2))
+        year.action_open()
+        p=self.m('promotion','principal').create(dict(section_id=e.section_id.id,target_id=sec.id,decision='promoted'))
+        p.action_preview()
+        p.action_confirm_promotion()
+        with self.assertRaises(ValidationError): p.action_confirm_promotion()
+        return self.m('enrollment','registrar').search([('previous_id','=',e.id)])
+
+class TestSchool(SchoolFixture, TransactionCase):
     def test_boundaries(self):
         foreign = self.m('grade').with_company(self.other)
         self.assertFalse(foreign.search([]))
@@ -55,22 +126,6 @@ class TestSchool(TransactionCase):
             self.m('section').create(dict(code='b',year_id=self.year.id,grade_id=grade.id,capacity=1))
 
 
-    def admit(self, number='S-007', name='Meera'):
-        a = self.m('admission','registrar').create(dict(number=number,name=name,section_id=self.section.id,
-            start=self.year.start,payer_id=self.school.partner_id.id,verified=True))
-        a.action_review()
-        a.action_admit()
-        a.action_admit()
-        return a.enrollment_id
-
-    def guardian(self,e):
-        u=self.users['portal']
-        g=self.m('guardian.link','registrar').create(dict(student_id=e.student_id.id,user_id=u.id,
-            partner_id=u.partner_id.id,relationship='Parent',start='2025-01-01',end='2030-01-01',
-            year_ids=[Command.set([e.year_id.id])],academic=True,fees=True,reason='Verified'))
-        g.with_user(self.users['principal']).action_approve()
-        return g
-
     def test_admit(self):
         e=self.admit()
         g=self.guardian(e)
@@ -83,13 +138,6 @@ class TestSchool(TransactionCase):
         self.m('withdrawal','registrar').create(dict(enrollment_id=e.id,date=e.start,reason='Moved')).action_withdraw()
         self.assertEqual(g.state,'draft')
         self.assertEqual(e.end,e.start)
-
-    def assign(self):
-        self.teacher = self.m('teacher').create(dict(user_id=self.users['teacher'].id))
-        self.math = self.m('subject').create(dict(code='M',name='Maths'))
-        for role in ['class_teacher','subject_teacher']:
-            self.assignment=self.m('assignment').create(dict(teacher_id=self.teacher.id,section_id=self.section.id,
-                role=role,subject_id=self.math.id,start=self.year.start,end=self.year.end))
 
     def test_attendance(self):
         self.assign()
@@ -120,30 +168,6 @@ class TestSchool(TransactionCase):
         self.m('slot').create(dict(v,from_minute=540,to_minute=600))
 
 
-    def bill(self,e,total=30000):
-        f=self.users['finance']
-        f.write({'group_ids':[Command.link(self.env.ref('account.group_account_manager').id)]})
-        if not self.school.chart_template:
-            self.env['account.chart.template'].try_loading('generic_coa',self.school,install_demo=False)
-        product=self.env['product.product'].create(dict(name='Tuition',type='service',taxes_id=[Command.clear()]))
-        plan=self.m('plan','finance').create(dict(name='Tuition',category='Tuition',period='Annual',
-            date=e.start,year_id=e.year_id.id,grade_id=e.section_id.grade_id.id,product_id=product.id,
-            term_id=self.env.ref('account.account_payment_term_immediate').id,amount=total))
-        batch=self.m('billing','finance').create(dict(plan_id=plan.id,enrollment_ids=[Command.set(e.ids)]))
-        batch.action_generate()
-        with self.assertRaises(ValidationError): batch.action_generate()
-        c=self.m('charge','finance').search([('enrollment_id','=',e.id)])
-        c.move_id.action_post()
-        return c
-
-    def pay(self,c,amount):
-        m=c.move_id
-        bank=m.env['account.journal'].search([('company_id','=',m.company_id.id),('type','=','bank')],limit=1)
-        bank.inbound_payment_method_line_ids[:1].payment_account_id=bank.default_account_id
-        w=m.env['account.payment.register'].with_context(active_model='account.move',active_ids=m.ids).create(
-            dict(amount=amount,journal_id=bank.id))
-        return w._create_payments()
-
     def test_bill(self):
         c=self.bill(self.admit())
         self.assertEqual(c._summary()['outstanding'],30000)
@@ -154,18 +178,6 @@ class TestSchool(TransactionCase):
         self.year.action_close()
         self.pay(c,10000)
         self.assertEqual(c._summary()['outstanding'],0)
-
-    def publish(self,e):
-        self.assign()
-        exam=self.m('exam','principal').create(dict(name='Final',section_id=e.section_id.id,date=e.start))
-        sub=self.m('exam.subject','principal').create(dict(exam_id=exam.id,subject_id=self.math.id,
-                                                       teacher_id=self.teacher.id,maximum=100))
-        with self.assertRaises(ValidationError): exam.action_submit()
-        mark=sub.mark_ids.with_user(self.users['teacher'])
-        mark.write(dict(score=82,status='scored'))
-        exam.action_submit()
-        exam.action_publish()
-        return exam,mark
 
     def test_results(self):
         e=self.admit()
@@ -182,17 +194,6 @@ class TestSchool(TransactionCase):
         self.assertEqual(versions._latest(e)[0].percentage,'0%')
         self.assertEqual(versions.search_count([]),2)
 
-
-    def promote(self,e):
-        year=self.m('year').create(dict(name='2027-28',code='y8',start='2027-01-01',end='2027-12-31'))
-        grade=self.m('grade').create(dict(name='Grade 8',code='G8',sequence=20))
-        sec=self.m('section').create(dict(year_id=year.id,grade_id=grade.id,code='A',capacity=2))
-        year.action_open()
-        p=self.m('promotion','principal').create(dict(section_id=e.section_id.id,target_id=sec.id,decision='promoted'))
-        p.action_preview()
-        p.action_confirm_promotion()
-        with self.assertRaises(ValidationError): p.action_confirm_promotion()
-        return self.m('enrollment','registrar').search([('previous_id','=',e.id)])
 
     def test_rollover(self):
         e=self.admit()
@@ -220,3 +221,23 @@ class TestSchool(TransactionCase):
         with self.assertRaises(ValidationError):
             self.m('rider','registrar').create(dict(v,enrollment_id=other.id))
         self.assertEqual(rider.with_user(self.users['transport']).name,'Meera')
+
+
+
+class TestSchoolPortal(SchoolFixture, HttpCase):
+    def test_family(self):
+        e=self.admit()
+        g=self.guardian(e)
+        self.publish(e)
+        user=self.users['portal']
+        user.with_context(no_reset_password=True).password='isolated-fixture-only'
+        self.authenticate(user.login,'isolated-fixture-only')
+        path='/my/school/'+str(e.id)
+        response=self.url_open(path)
+        self.assertEqual(response.status_code,200)
+        self.assertIn('82/100',response.text)
+        self.assertIn('no-store',response.headers['Cache-Control'])
+        self.assertEqual(self.url_open(path+'000').status_code,404)
+        g.with_user(self.users['principal']).action_revoke()
+        self.assertEqual(self.url_open(path).status_code,404)
+
