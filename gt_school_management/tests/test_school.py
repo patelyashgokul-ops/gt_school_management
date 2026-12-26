@@ -13,7 +13,7 @@ class TestSchool(TransactionCase):
         for role in 'admin principal registrar finance teacher transport employee portal'.split():
             groups = {'portal':'base.group_portal','employee':'base.group_user'}.get(role,'gt_school_management.group_'+role)
             if role=='admin': groups+=',base.group_allow_export'
-            cls.users[role] = new_test_user(cls.env, login='fixture_'+role, groups=groups,
+            cls.users[role] = new_test_user(cls.env, login='fixture_'+role, context={'no_reset_password':True}, groups=groups,
                 company_id=cls.school.id, company_ids=[Command.set([cls.school.id,cls.other.id])])
 
     def m(self, name, role='admin'):
@@ -82,3 +82,39 @@ class TestSchool(TransactionCase):
         self.m('withdrawal','registrar').create(dict(enrollment_id=e.id,date=e.start,reason='Moved')).action_withdraw()
         self.assertEqual(g.state,'draft')
         self.assertEqual(e.end,e.start)
+
+    def assign(self):
+        self.teacher = self.m('teacher').create(dict(user_id=self.users['teacher'].id))
+        self.math = self.m('subject').create(dict(code='M',name='Maths'))
+        for role in ['class_teacher','subject_teacher']:
+            self.assignment=self.m('assignment').create(dict(teacher_id=self.teacher.id,section_id=self.section.id,
+                role=role,subject_id=self.math.id,start=self.year.start,end=self.year.end))
+
+    def test_attendance(self):
+        self.assign()
+        e=self.admit()
+        line=self.m('attendance.line','teacher')
+        self.assertEqual(line._summary(e)[1],0)
+        for day in range(1,29):
+            import datetime
+            date=datetime.date(2026,1,day)
+            if date.weekday()>4: continue
+            s=self.m('attendance.sheet','teacher').create(dict(section_id=self.section.id,date=date))
+            if day==1:
+                with self.assertRaises(ValidationError): s.action_finalize()
+            s.line_ids.write({'status':'absent' if day<=2 else 'present'})
+            s.action_finalize()
+        self.assertEqual(line._summary(e),(18,20,'90%'))
+        with self.assertRaises(ValidationError): s.line_ids.write({'status':'absent'})
+        c=self.m('correction','teacher').create(dict(line_id=s.line_ids.id,after='excused',reason='Leave'))
+        c.with_user(self.users['principal']).action_approve()
+        self.assertEqual(line._summary(e)[:2],(17,19))
+
+    def test_slot(self):
+        self.assign()
+        v=dict(assignment_id=self.assignment.id,weekday='monday',start=self.year.start,end=self.year.end,
+               from_minute=480,to_minute=540)
+        self.m('slot').create(v)
+        with self.assertRaises(ValidationError): self.m('slot').create(v)
+        self.m('slot').create(dict(v,from_minute=540,to_minute=600))
+

@@ -77,7 +77,7 @@ class School(models.AbstractModel):
         for rec in self:
             require(rec.company_id == self.env.company, _('Wrong school.'))
             for key, field in rec._fields.items():
-                if field.type in ('many2one', 'many2many') and field.comodel_name.startswith(PREFIX) and not field.related:
+                if not self._managed and field.type in ('many2one', 'many2many') and field.comodel_name.startswith(PREFIX) and not field.related:
                     targets = rec[key]
                     targets.check_access('read')
                     require(all(t.company_id == rec.company_id for t in targets), _('Incompatible school.'))
@@ -245,3 +245,4 @@ class Section(models.Model):
     def _before(self, vals):
         require(self.year_id.state != 'closed' and ('unlink' not in vals or self.year_id.state == 'draft'),
                 _('Section is protected.'))
+

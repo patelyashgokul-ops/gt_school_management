@@ -44,3 +44,28 @@ access_withdrawal_p,Withdrawals,gt.school.withdrawal,group_principal,r,
 access_guardian_link_,Guardian Access,gt.school.guardian.link,,crud,"[('company_id','=',company_id)]"
 access_guardian_link_r,Guardian Access,gt.school.guardian.link,group_registrar,cru,
 access_guardian_link_p,Guardian Access,gt.school.guardian.link,group_principal,ru,
+access_teacher_,Teachers,gt.school.teacher,,crud,"[('company_id','=',company_id)]"
+access_teacher_a,Teachers,gt.school.teacher,group_admin,cru,
+access_teacher_p,Teachers,gt.school.teacher,group_principal,r,
+access_teacher_t,Teachers,gt.school.teacher,group_teacher,r,"[('user_id','=',user.id)]"
+access_assignment_,Assignments,gt.school.assignment,,crud,"[('company_id','=',company_id)]"
+access_assignment_a,Assignments,gt.school.assignment,group_admin,cru,
+access_assignment_p,Assignments,gt.school.assignment,group_principal,r,
+access_assignment_t,Assignments,gt.school.assignment,group_teacher,r,"[('teacher_id.user_id','=',user.id)]"
+access_slot_,Weekly Timetable,gt.school.slot,,crud,"[('company_id','=',company_id)]"
+access_slot_a,Weekly Timetable,gt.school.slot,group_admin,cru,
+access_slot_p,Weekly Timetable,gt.school.slot,group_principal,r,
+access_slot_t,Weekly Timetable,gt.school.slot,group_teacher,r,"[('teacher_id.user_id','=',user.id)]"
+access_calendar_,School Calendar,gt.school.calendar,,crud,"[('company_id','=',company_id)]"
+access_calendar_a,School Calendar,gt.school.calendar,group_admin,cr,
+access_calendar_p,School Calendar,gt.school.calendar,group_principal,r,
+access_calendar_t,School Calendar,gt.school.calendar,group_teacher,r,
+access_attendance_sheet_,Daily Attendance,gt.school.attendance.sheet,,crud,"[('company_id','=',company_id)]"
+access_attendance_sheet_t,Daily Attendance,gt.school.attendance.sheet,group_teacher,cr,"[('teacher_id.user_id','=',user.id)]"
+access_attendance_sheet_p,Daily Attendance,gt.school.attendance.sheet,group_principal,r,
+access_attendance_line_,Attendance Register,gt.school.attendance.line,,crud,"[('company_id','=',company_id)]"
+access_attendance_line_t,Attendance Register,gt.school.attendance.line,group_teacher,ru,"[('sheet_id.teacher_id.user_id','=',user.id)]"
+access_attendance_line_p,Attendance Register,gt.school.attendance.line,group_principal,r,
+access_correction_,Attendance Corrections,gt.school.correction,,crud,"[('company_id','=',company_id)]"
+access_correction_t,Attendance Corrections,gt.school.correction,group_teacher,cr,"[('line_id.sheet_id.teacher_id.user_id','=',user.id)]"
+access_correction_p,Attendance Corrections,gt.school.correction,group_principal,r,

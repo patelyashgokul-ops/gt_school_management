@@ -1,6 +1,6 @@
 {
     "name": "School Management System",
-    "version": "20.0.2.0.0",
+    "version": "20.0.3.0.0",
     "summary": "Annual enrollment, classroom, billing and family records",
     "category": "Education",
     "author": "Golok Technology",
@@ -10,4 +10,5 @@
     "data": ["security/groups.xml", "security/ir.access.csv", "views/school.xml"],
     "application": True,
 }
+
 
