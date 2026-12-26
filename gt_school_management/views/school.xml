@@ -152,4 +152,34 @@
 <record id="promotion_search" model="ir.ui.view"><field name="name">gt.school.promotion.search</field><field name="model">gt.school.promotion</field><field name="arch" type="xml"><search><field name="section_id"/><field name="target_id"/><field name="state"/><filter name="by_section_id" string="Section" context="{'group_by':'section_id'}"/><filter name="draft" string="Draft" domain="[('state','=','draft')]"/></search></field></record>
 <record id="open_promotion" model="ir.actions.act_window"><field name="name">Promotion Review</field><field name="res_model">gt.school.promotion</field><field name="view_mode">list,form</field></record>
 <menuitem id="menu_promotion" name="Promotion Review" parent="menu_Promotions" action="open_promotion"/>
+<record id="passengers_list" model="ir.ui.view"><field name="name">gt.school.passengers.list</field><field name="model">gt.school.passengers</field><field name="arch" type="xml"><list><field name="route_id"/><field name="date"/><field name="direction"/></list></field></record>
+<record id="passengers_form" model="ir.ui.view"><field name="name">gt.school.passengers.form</field><field name="model">gt.school.passengers</field><field name="arch" type="xml"><form><header></header><sheet><group col="4"><field name="route_id"/><field name="date"/><field name="direction"/><field name="company_id" readonly="1"/></group></sheet></form></field></record>
+<record id="passengers_search" model="ir.ui.view"><field name="name">gt.school.passengers.search</field><field name="model">gt.school.passengers</field><field name="arch" type="xml"><search><field name="route_id"/><field name="date"/><filter name="by_route_id" string="Route" context="{'group_by':'route_id'}"/></search></field></record>
+<record id="open_passengers" model="ir.actions.act_window"><field name="name">Passenger Lists</field><field name="res_model">gt.school.passengers</field><field name="view_mode">list,form</field></record>
+<menuitem id="menu_passengers" name="Passenger Lists" parent="menu_Transport" action="open_passengers"/>
+
+<record id="section_overview" model="ir.ui.view">
+ <field name="name">School overview</field><field name="model">gt.school.section</field>
+ <field name="priority">90</field>
+ <field name="arch" type="xml">
+  <list create="0" edit="0" delete="0">
+   <field name="year_id"/><field name="grade_id"/><field name="code"/>
+   <field name="enrolled" groups="gt_school_management.group_principal,gt_school_management.group_registrar"/>
+   <button name="action_enrolled" string="Roster" type="object" groups="gt_school_management.group_principal,gt_school_management.group_registrar"/>
+   <field name="incomplete" groups="gt_school_management.group_principal,gt_school_management.group_teacher"/>
+   <button name="action_incomplete" string="Attendance" type="object" groups="gt_school_management.group_principal,gt_school_management.group_teacher"/>
+   <field name="unpublished" groups="gt_school_management.group_principal,gt_school_management.group_teacher"/>
+   <button name="action_unpublished" string="Exams" type="object" groups="gt_school_management.group_principal,gt_school_management.group_teacher"/>
+   <field name="pending" groups="gt_school_management.group_principal"/>
+   <button name="action_pending" string="Promotions" type="object" groups="gt_school_management.group_principal"/>
+   <field name="late" groups="gt_school_management.group_finance"/>
+   <button name="action_late" string="Overdue" type="object" groups="gt_school_management.group_finance"/>
+  </list>
+ </field>
+</record>
+<record id="open_overview" model="ir.actions.act_window">
+ <field name="name">School Overview</field><field name="res_model">gt.school.section</field>
+ <field name="view_mode">list,form</field><field name="view_id" ref="section_overview"/>
+</record>
+<menuitem id="overview" name="Overview" sequence="1" parent="school" action="open_overview" groups="group_registrar,group_teacher,group_principal,group_finance"/>
 </odoo>

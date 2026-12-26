@@ -1,0 +1,63 @@
+<odoo>
+ <data noupdate="1">
+  <record id="cron_overdue" model="ir.cron">
+   <field name="name">School overdue installment review</field>
+   <field name="model_id" ref="model_gt_school_charge"/>
+   <field name="user_id" ref="base.user_root"/>
+   <field name="state">code</field><field name="code">model._cron_overdue()</field>
+   <field name="interval_number">1</field><field name="interval_type">days</field>
+  </record>
+ </data>
+ <template id="paper">
+  <t t-call="web.html_container">
+   <t t-foreach="docs" t-as="doc">
+    <t t-set="page" t-value="doc.print_values()"/>
+    <t t-call="web.basic_layout">
+     <div class="page">
+      <h2 t-out="page[0]"/><h4 t-out="doc.company_id.name"/>
+      <table class="table table-sm" style="table-layout:fixed">
+       <thead style="display:table-header-group"><tr><th t-foreach="page[1]" t-as="column" t-out="column"/></tr></thead>
+       <tbody><tr t-foreach="page[2]" t-as="row" style="page-break-inside:avoid"><td t-foreach="row" t-as="cell" style="overflow-wrap:anywhere" t-out="cell"/></tr></tbody>
+      </table>
+     </div>
+    </t>
+   </t>
+  </t>
+ </template>
+ <template id="paper_section"><t t-call="gt_school_management.paper"/></template>
+ <record id="report_section" model="ir.actions.report">
+  <field name="name">Class Roster</field><field name="model">gt.school.section</field>
+  <field name="report_type">qweb-pdf</field><field name="report_name">gt_school_management.paper_section</field>
+  <field name="binding_model_id" ref="model_gt_school_section"/>
+ </record>
+ <template id="paper_attendance_sheet"><t t-call="gt_school_management.paper"/></template>
+ <record id="report_attendance_sheet" model="ir.actions.report">
+  <field name="name">Attendance Register</field><field name="model">gt.school.attendance.sheet</field>
+  <field name="report_type">qweb-pdf</field><field name="report_name">gt_school_management.paper_attendance_sheet</field>
+  <field name="binding_model_id" ref="model_gt_school_attendance_sheet"/>
+ </record>
+ <template id="paper_rider"><t t-call="gt_school_management.paper"/></template>
+ <record id="report_rider" model="ir.actions.report">
+  <field name="name">Passenger Details</field><field name="model">gt.school.rider</field>
+  <field name="report_type">qweb-pdf</field><field name="report_name">gt_school_management.paper_rider</field>
+  <field name="binding_model_id" ref="model_gt_school_rider"/>
+ </record>
+ <template id="paper_charge"><t t-call="gt_school_management.paper"/></template>
+ <record id="report_charge" model="ir.actions.report">
+  <field name="name">Fee Statement</field><field name="model">gt.school.charge</field>
+  <field name="report_type">qweb-pdf</field><field name="report_name">gt_school_management.paper_charge</field>
+  <field name="binding_model_id" ref="model_gt_school_charge"/>
+ </record>
+ <template id="paper_result_version"><t t-call="gt_school_management.paper"/></template>
+ <record id="report_result_version" model="ir.actions.report">
+  <field name="name">Report Card</field><field name="model">gt.school.result.version</field>
+  <field name="report_type">qweb-pdf</field><field name="report_name">gt_school_management.paper_result_version</field>
+  <field name="binding_model_id" ref="model_gt_school_result_version"/>
+ </record>
+ <template id="paper_passengers"><t t-call="gt_school_management.paper"/></template>
+ <record id="report_passengers" model="ir.actions.report">
+  <field name="name">Dated Passenger List</field><field name="model">gt.school.passengers</field>
+  <field name="report_type">qweb-pdf</field><field name="report_name">gt_school_management.paper_passengers</field>
+  <field name="binding_model_id" ref="model_gt_school_passengers"/>
+ </record>
+</odoo>

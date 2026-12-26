@@ -241,3 +241,25 @@ class TestSchoolPortal(SchoolFixture, HttpCase):
         g.with_user(self.users['principal']).action_revoke()
         self.assertEqual(self.url_open(path).status_code,404)
 
+
+    def test_reminder(self):
+        e=self.admit()
+        c=self.bill(e)
+        charges=c.sudo()
+        charges._cron_overdue()
+        charges._cron_overdue()
+        rows=self.env['gt.school.reminder'].search([('charge_id','=',c.id)])
+        self.assertEqual(len(rows.activity_id),1)
+        self.assertEqual(self.section.with_user(self.users['finance']).late,1)
+        self.pay(c,30000)
+        charges._cron_overdue()
+        self.assertFalse(rows.activity_id)
+
+    def test_overview(self):
+        self.admit()
+        sec=self.section.with_user(self.users['principal'])
+        self.assertEqual(sec.enrolled,1)
+        self.assertEqual(self.m('enrollment','principal').search_count(sec.action_enrolled()['domain']),1)
+        self.assertIn('Meera',str(sec.print_values()))
+        with self.assertRaises(AccessError):
+            self.section.with_user(self.users['portal']).print_values()

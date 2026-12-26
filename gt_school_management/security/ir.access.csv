@@ -16,7 +16,7 @@ access_grade_p,Grades,gt.school.grade,group_principal,r,
 access_section_,Sections,gt.school.section,,crud,"[('company_id','=',company_id)]"
 access_section_a,Sections,gt.school.section,group_admin,crud,
 access_section_r,Sections,gt.school.section,group_registrar,r,
-access_section_t,Sections,gt.school.section,group_teacher,r,
+access_section_t,Sections,gt.school.section,group_teacher,r,"[('assignment_ids.teacher_id.user_id','=',user.id)]"
 access_section_f,Sections,gt.school.section,group_finance,r,
 access_section_b,Sections,gt.school.section,group_transport,r,
 access_section_p,Sections,gt.school.section,group_principal,r,
@@ -105,3 +105,6 @@ access_rider_p,Passengers,gt.school.rider,group_principal,r,
 access_rider_b,Passengers,gt.school.rider,group_transport,r,"[('route_id.user_id','=',user.id)]"
 access_promotion_,Promotion Review,gt.school.promotion,,crud,"[('company_id','=',company_id)]"
 access_promotion_p,Promotion Review,gt.school.promotion,group_principal,cru,
+access_passengers_,Passenger Lists,gt.school.passengers,,crud,"[('company_id','=',company_id)]"
+access_passengers_b,Passenger Lists,gt.school.passengers,group_transport,cr,"[('route_id.user_id','=',user.id)]"
+access_passengers_p,Passenger Lists,gt.school.passengers,group_principal,cr,
