@@ -134,6 +134,13 @@ class Sheet(models.Model):
             for e in roster:
                 self._school('attendance.line')._insert(dict(sheet_id=self.id,enrollment_id=e.id,name=e.name))
 
+    def action_refresh(self):
+        self._guard('teacher')
+        require(self.state=='draft', _('Final attendance is locked.'))
+        for e in self._eligible()-self.sudo().line_ids.enrollment_id:
+            self._school('attendance.line')._insert(dict(sheet_id=self.id,enrollment_id=e.id,name=e.name))
+        return True
+
     def action_finalize(self):
         self._guard('teacher')
         roster = self._eligible()

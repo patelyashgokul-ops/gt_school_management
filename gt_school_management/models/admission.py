@@ -106,6 +106,12 @@ class Enrollment(models.Model):
     def _enroll(self, student, sec, start, payer, previous=None):
         year = sec.year_id
         year._open(start)
+        require(not self._school('attendance.sheet').sudo().search_count([
+            ('section_id','=',sec.id),('date','>=',start),('state','=','final')]),
+            _('Start after finalized attendance.'))
+        require(not self._school('exam.subject').sudo().search_count([
+            ('exam_id.section_id','=',sec.id),('exam_id.date','>=',start)]),
+            _('Start after the existing examination roster.'))
         require(sec._seats(start)>0 and sec.grade_id.active, _('No available seat in this section.'))
         require(not self.sudo().search_count([('student_id','=',student.id),('year_id','=',year.id)]),
                 _('Already enrolled this year.'))
@@ -164,6 +170,9 @@ class Guardian(models.Model):
     state = choices('draft approved revoked expired',default='draft')
 
     def _before(self, vals):
+        if self.state == 'approved' and set(vals)=={'reason'}:
+            self._role('principal')
+            return
         if self.state != 'draft' or set(vals) != {'reason'}:
             self._role('registrar')
             require(self.state == 'draft', _('Propose a new authorization.'))

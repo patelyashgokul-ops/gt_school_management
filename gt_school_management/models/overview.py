@@ -10,7 +10,7 @@ class Section(models.Model):
     incomplete = F.Integer(compute='_metrics')
     unpublished = F.Integer(compute='_metrics')
     pending = F.Integer(compute='_metrics',string='Pending decisions')
-    late = F.Integer(compute='_metrics',string='Overdue installments')
+    late = F.Integer(compute='_metrics',string='Overdue')
 
     def _domains(self):
         return {

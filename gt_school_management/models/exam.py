@@ -117,6 +117,8 @@ class Mark(models.Model):
         s = self.subject_id
         exam = s.exam_id
         exam._validate()
+        require(self.sudo().enrollment_id in self._school('enrollment')._roster(exam.section_id,exam.date),
+                _('Enrollment no longer eligible.'))
         require(exam.state=='draft' and s.teacher_id==self._school('assignment')._assigned(
                 exam.section_id,exam.date,s.subject_id), _('Paper locked or teacher changed.'))
         self._score()

@@ -200,6 +200,14 @@ class Move(models.Model):
     _inherit = 'account.move'
 
     def _school_check(self):
+        for reverse in self.filtered('reversed_entry_id'):
+            for doc in bindings(reverse.reversed_entry_id):
+                finance(doc.charge_id.with_env(self.env))
+                original = doc.move_id
+                require(reverse.move_type=='out_refund' and reverse.partner_id==original.partner_id
+                        and reverse.company_id==original.company_id==self.env.company
+                        and reverse.currency_id==original.currency_id,
+                        _('Check school credit note identity and currency.'))
         for doc in bindings(self):
             finance(doc.charge_id.with_env(self.env))
             doc.charge_id._check_move(doc.move_id)
@@ -217,7 +225,10 @@ class Move(models.Model):
     def write(self, vals):
         check = {'partner_id','company_id','currency_id','invoice_date','invoice_payment_term_id',
                  'invoice_line_ids','line_ids','move_type','state'} & vals.keys()
-        if check and bindings(self):
+        if 'reversed_entry_id' in vals and (bindings(self.reversed_entry_id) or
+                (vals['reversed_entry_id'] and bindings(self.browse(vals['reversed_entry_id'])))):
+            raise AccessError(_('School credit references cannot be changed.'))
+        if check and (bindings(self) or bindings(self.reversed_entry_id)):
             with self.env.cr.savepoint():
                 result = super().write(vals)
                 self._school_check()
@@ -242,7 +253,8 @@ class MoveLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        lines = super().create(vals_list)
-        if bindings(lines.move_id):
-            raise AccessError(_('School invoice lines are frozen.'))
+        with self.env.cr.savepoint(flush=False):
+            lines = super().create(vals_list)
+            if bindings(lines.move_id):
+                raise AccessError(_('School invoice lines are frozen.'))
         return lines

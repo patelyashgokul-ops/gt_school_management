@@ -70,13 +70,13 @@ access_correction_,Attendance Corrections,gt.school.correction,,crud,"[('company
 access_correction_t,Attendance Corrections,gt.school.correction,group_teacher,cr,"[('line_id.sheet_id.teacher_id.user_id','=',user.id)]"
 access_correction_p,Attendance Corrections,gt.school.correction,group_principal,r,
 access_plan_,Fee Plans,gt.school.plan,,crud,"[('company_id','=',company_id)]"
-access_plan_f,Fee Plans,gt.school.plan,group_finance,cr,
+access_plan_f,Fee Plans,gt.school.plan,group_finance,cr,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"
 access_billing_,Billing Review,gt.school.billing,,crud,"[('company_id','=',company_id)]"
-access_billing_f,Billing Review,gt.school.billing,group_finance,cr,
+access_billing_f,Billing Review,gt.school.billing,group_finance,cr,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"
 access_charge_,Fee Statements,gt.school.charge,,crud,"[('company_id','=',company_id)]"
-access_charge_f,Fee Statements,gt.school.charge,group_finance,ru,
+access_charge_f,Fee Statements,gt.school.charge,group_finance,ru,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"
 access_document_,Invoice History,gt.school.document,,crud,"[('company_id','=',company_id)]"
-access_document_f,Invoice History,gt.school.document,group_finance,r,
+access_document_f,Invoice History,gt.school.document,group_finance,r,"[] if user.has_group('account.group_account_invoice') else [('id','=',0)]"
 access_exam_,Examinations,gt.school.exam,,crud,"[('company_id','=',company_id)]"
 access_exam_p,Examinations,gt.school.exam,group_principal,cru,
 access_exam_t,Examinations,gt.school.exam,group_teacher,r,"[('subject_ids.teacher_id.user_id','=',user.id)]"
@@ -108,3 +108,4 @@ access_promotion_p,Promotion Review,gt.school.promotion,group_principal,cru,
 access_passengers_,Passenger Lists,gt.school.passengers,,crud,"[('company_id','=',company_id)]"
 access_passengers_b,Passenger Lists,gt.school.passengers,group_transport,cr,"[('route_id.user_id','=',user.id)]"
 access_passengers_p,Passenger Lists,gt.school.passengers,group_principal,cr,
+reminder_school,Reminder,gt.school.reminder,,crud,"[('company_id','=',company_id)]"

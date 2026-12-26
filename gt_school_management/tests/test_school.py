@@ -230,6 +230,8 @@ class TestSchool(SchoolFixture, TransactionCase):
         move=c.move_id
         credit=move._reverse_moves()
         credit.action_post()
+        self.assertEqual(c._summary()['outstanding'],0)
+        credit.line_ids.filtered(lambda l:l.account_type=='asset_receivable').remove_move_reconcile()
         self.assertEqual(c._summary()['credit'],30000)
         self.assertEqual(c._summary()['outstanding'],30000)
         (move+credit).line_ids.filtered(lambda l:l.account_type=='asset_receivable').reconcile()
@@ -338,4 +340,3 @@ class TestSchoolPortal(SchoolFixture, HttpCase):
         self.assertIn('Meera',str(sec.print_values()))
         with self.assertRaises(AccessError):
             self.section.with_user(self.users['portal']).print_values()
-
