@@ -177,17 +177,28 @@ class Charge(models.Model):
     @api.model
     def _cron_overdue(self):
         failures=[]
+        processed=remaining=0
+        scheduled=self.env.context.get('ir_cron_progress_id')
+        cutoff=F.Datetime.now().replace(hour=0,minute=0,second=0,microsecond=0)
         for school in self.env['res.company'].search([]):
             model=self.with_company(school)
-            rows=model.search([('company_id','=',school.id)],order='checked asc nulls first,id',limit=100)
+            domain=[('company_id','=',school.id)]
+            if scheduled:
+                domain.extend(['|',('checked','=',False),('checked','<',cutoff)])
+            rows=model.search(domain,order='checked asc nulls first,id',limit=100)
+            if scheduled:
+                remaining+=max(0,model.search_count(domain)-len(rows))
             if rows:
                 model._serialize()
                 for c in rows:
                     try:
                         with self.env.cr.savepoint():
                             c._sync_tasks()
+                        processed+=1
                     except (ValueError, UserError):
                         failures.append((school.id,c.id))
+        if scheduled and processed:
+            self.env['ir.cron']._commit_progress(processed,remaining=remaining)
         if failures:
             raise UserError(_('Review finance owners and activities for school and charge IDs %s', failures))
 

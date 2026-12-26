@@ -88,10 +88,15 @@ class Slot(models.Model):
         a.section_id.year_id._open(self.start,self.end)
         require(a.start <= self.start <= self.end <= a.end and 0 <= self.from_minute < self.to_minute <= 1440,
                 _('Check assignment dates and minutes after midnight.'))
-        require(not self.sudo().search_count([('id','!=',self.id),('weekday','=',self.weekday),
+        candidates=self.sudo().search([('id','!=',self.id),('weekday','=',self.weekday),
             ('start','<=',self.end),('end','>=',self.start),('from_minute','<',self.to_minute),
             ('to_minute','>',self.from_minute),'|',('teacher_id','=',a.teacher_id.id),
-            ('section_id','=',a.section_id.id)]), _('Teacher or class is already booked.'))
+            ('section_id','=',a.section_id.id)])
+        weekday='monday tuesday wednesday thursday friday saturday sunday'.split().index(self.weekday)
+        for other in candidates:
+            first=max(other.start,self.start)
+            last=min(other.end,self.end)
+            require((last-first).days < (weekday-first.weekday())%7, _('Teacher or class is already booked.'))
 
 
 class Calendar(models.Model):

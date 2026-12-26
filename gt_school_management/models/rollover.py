@@ -125,11 +125,12 @@ class Promotion(models.Model):
             require(not target, _('Exit decisions cannot have a destination.'))
         results=self._school('result.version').search([('enrollment_id','in',rows.ids)])
         charges=self._school('charge').sudo().search([('enrollment_id','in',rows.ids)])
+        roster=self._school('rider').sudo().search([('enrollment_id','in',rows.ids)],order='id')
         return rows,dict(seats=target._seats() if target else 0,
                          balance=sum(c._summary()['outstanding'] for c in charges),
                          missing=len(rows-results.enrollment_id),
                          snapshot=[[[r.id,r.student_id.id,r.payer_id.id,str(r.start),str(r.end)] for r in rows.sorted('id')],
-                                   sorted(results.ids),[src.id,src.capacity,target.id,target.capacity if target else 0],
+                                   sorted(results.ids),[[r.id,str(r.end),r.cancelled] for r in roster],[src.id,src.capacity,target.id,target.capacity if target else 0],
                                    [[c.id,c.move_id.id,c.move_id.amount_residual,c.move_id.state] for c in charges.sorted('id')]])
 
     def action_preview(self):

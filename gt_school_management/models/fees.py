@@ -264,9 +264,12 @@ class Move(models.Model):
 
     def _post(self, soft=True):
         self._school_check()
-        posted=super()._post(soft=soft)
-        posted._school_check()
-        return posted
+        if not bindings(self) and not bindings(self.reversed_entry_id):
+            return super()._post(soft=soft)
+        with self.env.cr.savepoint():
+            posted=super()._post(soft=soft)
+            posted._school_check()
+            return posted
 
     def copy_data(self, default=None):
         if bindings(self) and not (default and default.get('move_type')=='out_refund' and
@@ -316,7 +319,10 @@ class Partial(models.Model):
     _inherit = 'account.partial.reconcile'
 
     def _school_access(self, lines):
-        for doc in bindings(lines.move_id | lines.move_id.reversed_entry_id):
+        docs=bindings(lines.move_id | lines.move_id.reversed_entry_id)
+        if docs:
+            self.env['gt.school.charge']._serialize()
+        for doc in docs:
             finance(doc.charge_id.with_env(self.env))
             require(doc.company_id==self.env.company, _('Switch to the invoicing school.'))
 

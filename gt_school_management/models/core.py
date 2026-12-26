@@ -100,6 +100,13 @@ class School(models.AbstractModel):
         batch = []
         for vals in vals_list:
             vals = self._normalize(self._add_missing_default_values(vals))
+            for key, value in vals.items():
+                field=self._fields.get(key)
+                if field and field.type=='one2many' and value:
+                    raise AccessError(_('Save the record before editing its detail lines.'))
+                if field and field.type=='many2many' and field.comodel_name.startswith(PREFIX) and value:
+                    require(all(isinstance(v,(tuple,list)) and v[0] in (4,6) for v in value),
+                            _('Select existing records only.'))
             for key in self._protected:
                 if vals.get(key):
                     raise AccessError(_('Workflow fields are protected.'))
@@ -118,6 +125,11 @@ class School(models.AbstractModel):
         self.check_access('write')
         self._serialize()
         vals = self._normalize(vals)
+        for key, value in vals.items():
+            field=self._fields.get(key)
+            if field and field.type=='many2many' and field.comodel_name.startswith(PREFIX) and value:
+                require(all(isinstance(v,(tuple,list)) and v[0] in (3,4,5,6) for v in value),
+                        _('Select existing records only.'))
         if set(vals).intersection(('state', 'company_id', *self._protected)) or (
                 self._mutable is not None and set(vals).difference(self._mutable)):
             raise AccessError(_('Protected school field.'))

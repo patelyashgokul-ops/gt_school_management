@@ -17,7 +17,7 @@
       <h2 t-out="page[0]"/><h4 t-out="doc.company_id.name"/>
       <table class="table table-sm" style="table-layout:fixed">
        <thead style="display:table-header-group"><tr><th t-foreach="page[1]" t-as="column" t-out="column"/></tr></thead>
-       <tbody><tr t-foreach="page[2]" t-as="row" style="page-break-inside:avoid"><td t-foreach="row" t-as="cell" style="overflow-wrap:anywhere" t-out="cell"/></tr></tbody>
+       <tbody><tr t-foreach="page[2]" t-as="row" style="page-break-inside:avoid"><td t-foreach="row" t-as="cell" style="overflow-wrap:anywhere;word-wrap:break-word" t-out="cell"/></tr></tbody>
       </table>
      </div>
     </t>
