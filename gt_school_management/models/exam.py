@@ -55,7 +55,7 @@ class Exam(models.Model):
                 pct=('%g%%' % round(100*sum(i['score'] for i in items)/sum(i['maximum'] for i in items),2)
                      if numeric else False)
                 summary=' · '.join(i['subject']+' '+('%g/%g' % (i['score'],i['maximum'])
-                                   if i['status']=='scored' else _('Absent')) for i in items)
+                                   if i['status']=='scored' else self.env._('Absent')) for i in items)
                 self._school('result.version')._insert(dict(enrollment_id=e.id,exam_id=self.id,revision=rev,
                     publisher_id=self.env.uid,percentage=pct,summary=summary,
                     snapshot=dict(year=e.year_id.name,grade=e.grade_label,section=e.section_label,

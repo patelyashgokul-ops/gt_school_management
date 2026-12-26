@@ -1481,6 +1481,8 @@
         <field name="model">gt.school.promotion</field>
         <field name="arch" type="xml">
             <list>
+                <header><button type="object" name="action_confirm_promotion" string="Confirm Selected Decisions"
+                        groups="gt_school_management.group_principal" confirm="Confirm all reviewed decisions together?"/></header>
                 <field name="section_id" />
                 <field name="enrollment_ids" widget="many2many_tags" />
                 <field name="decision" />

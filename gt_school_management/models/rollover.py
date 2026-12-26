@@ -139,16 +139,32 @@ class Promotion(models.Model):
         return self._transition('previewed',**values)
 
     def action_confirm_promotion(self):
-        self._guard('principal')
-        require(self.state=='previewed', _('Preview the batch first.'))
-        rows,vals=self._review()
-        require(all(r.student_id.active and r.payer_id.active for r in rows), _('Check inactive student or payer.'))
-        require(all(self[k]==v for k,v in vals.items()), _('Preview changed. Review a new batch.'))
-        require(not self.missing or (self.reason or '').strip(), _('Explain the missing result exception.'))
+        self._role('principal')
+        self.check_access('read')
+        require(self, _('Select one or more reviewed decisions.'))
+        assignments=[]
+        students=set()
+        demand=Counter()
         with self.env.cr.savepoint():
-            for e in rows.sorted('id'):
-                if self.target_id:
-                    successor=e._enroll(e.student_id,self.target_id,self.target_id.year_id.start,e.payer_id,e)
-                    e._event(_('Successor enrollment %s',successor.id),self.reason)
-                e._transition(self.decision,self.reason)
-            return self._transition('confirmed',self.reason)
+            for batch in self.sorted('id'):
+                batch._guard('principal')
+                require(batch.state=='previewed', _('Preview each batch first.'))
+                rows,vals=batch._review()
+                require(all(r.student_id.active and r.payer_id.active for r in rows), _('Check inactive student or payer.'))
+                require(all(batch[k]==v for k,v in vals.items()), _('Preview changed. Review a new batch.'))
+                require(not batch.missing or (batch.reason or '').strip(), _('Explain the missing result exception.'))
+                require(not students.intersection(rows.student_id.ids), _('Choose one decision per student.'))
+                students.update(rows.student_id.ids)
+                if batch.target_id:
+                    demand[batch.target_id]+=len(rows)
+                assignments.append((batch,rows))
+            for target,count in demand.items():
+                require(target._seats()>=count, _('Insufficient seats for the combined selection.'))
+            for batch,rows in assignments:
+                for e in rows.sorted('id'):
+                    if batch.target_id:
+                        successor=e._enroll(e.student_id,batch.target_id,batch.target_id.year_id.start,e.payer_id,e)
+                        e._event(_('Successor enrollment %s',successor.id),batch.reason)
+                    e._transition(batch.decision,batch.reason)
+                batch._transition('confirmed',batch.reason)
+        return True

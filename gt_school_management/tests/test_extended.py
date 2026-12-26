@@ -205,11 +205,123 @@ class TestExtended(SchoolFixture, TransactionCase):
         self.m('section').create([dict(code='X%s'%i,year_id=self.year.id,grade_id=self.grade.id,capacity=30)
                                   for i in range(100)])
         sections=self.m('section','principal').search([])
-        sections[:1]._metrics()
+        sections[:1].read(['late'])
+        sections.invalidate_recordset(['late','enrolled','pending','unpublished','incomplete'])
         before=self.env.cr.sql_log_count
-        sections._metrics()
+        sections.read(['late','enrolled','pending','unpublished','incomplete'])
         count=self.env.cr.sql_log_count-before
         import logging
         logging.getLogger(__name__).info('Overview %d sections, %d queries',len(sections),count)
         self.assertLess(count,35)
+
+
+    def test_mixed_batch(self):
+        e=self.admit()
+        sibling=self.admit('S-008','Nisha')
+        year=self.m('year').create(dict(name='Next',code='Y8',start='2027-01-01',end='2027-12-31'))
+        target=self.m('section').create(dict(code='A',grade_id=self.grade.id,year_id=year.id,capacity=1))
+        year.action_open()
+        def preview(row,decision):
+            p=self.m('promotion','principal').create(dict(section_id=self.section.id,decision=decision,
+                enrollment_ids=[Command.set(row.ids)],reason='Review',target_id=target.id if decision=='repeated' else False))
+            p.action_preview()
+            return p
+        a,b=preview(e,'repeated'),preview(sibling,'repeated')
+        with self.assertRaises(ValidationError):
+            (a|b).action_confirm_promotion()
+        self.assertEqual(target._seats(),1)
+        exit_row=preview(sibling,'graduated')
+        (a|exit_row).action_confirm_promotion()
+        self.assertEqual(e.state,'repeated')
+        self.assertEqual(sibling.state,'graduated')
+        self.assertEqual(target._seats(),0)
+        with self.assertRaises(ValidationError):
+            b.action_confirm_promotion()
+
+    def test_authorized_years_and_children(self):
+        e=self.admit()
+        sibling=self.admit('S-008','Nisha')
+        g=self.guardian(e)
+        self.guardian(sibling)
+        api=self.m('guardian.link','portal')
+        self.assertEqual(set(api._allowed()),{e.id,sibling.id})
+        g.with_user(self.users['principal']).action_revoke()
+        self.assertEqual(set(api._allowed()),{sibling.id})
+        alternate=new_test_user(self.env,login='alternate_family',groups='base.group_portal',
+            email=self.users['portal'].email,context={'no_reset_password':True})
+        self.assertFalse(api.with_user(alternate)._allowed())
+        link=self.m('guardian.link','registrar').create(dict(student_id=e.student_id.id,
+            partner_id=alternate.partner_id.id,user_id=alternate.id,relationship='Relative',start='2025-01-01',
+            end='2030-12-31',year_ids=[Command.set(e.year_id.ids)],fees=True,reason='Finance only'))
+        link.with_user(self.users['principal']).action_approve()
+        row=api.with_user(alternate)._family_page(e.id)['row']
+        self.assertIn('amounts',row)
+        self.assertNotIn('attendance',row)
+        self.assertFalse(api.with_user(alternate)._family_page(sibling.id))
+        link.with_user(self.users['principal']).action_expire()
+        self.assertFalse(api.with_user(alternate)._allowed())
+
+    def test_tax_inclusive_and_direct_edits(self):
+        e=self.admit()
+        self.users['finance'].write({'group_ids':[Command.link(self.env.ref('account.group_account_manager').id)]})
+        if not self.school.chart_template:
+            self.env['account.chart.template'].try_loading('generic_coa',self.school,install_demo=False)
+        tax=self.env['account.tax'].create(dict(name='Inclusive school tax',amount=20,amount_type='percent',
+                    price_include_override='tax_included',type_tax_use='sale'))
+        product=self.env['product.product'].create(dict(name='Service',type='service',taxes_id=[Command.set(tax.ids)]))
+        plan=self.m('plan','finance').create(dict(name='Gross',category='Annual',period='One',
+            date=e.start,year_id=e.year_id.id,grade_id=e.section_id.grade_id.id,product_id=product.id,
+            term_id=self.env.ref('account.account_payment_term_immediate').id,amount=30000))
+        b=self.m('billing','finance').create(dict(plan_id=plan.id,enrollment_ids=[Command.set(e.ids)]))
+        b.action_generate()
+        c=self.m('charge','finance').search([('enrollment_id','=',e.id)])
+        self.assertEqual(c.move_id.amount_total,30000)
+        self.assertEqual(c.move_id.amount_tax,5000)
+        with self.assertRaises(AccessError):
+            c.move_id.invoice_line_ids.write({'price_unit':100})
+        with self.assertRaises(UserError):
+            c.move_id.write({'partner_id':self.users['portal'].partner_id.id})
+        c.move_id.action_post()
+        self.pay(c,20000)
+        self.assertEqual(c._summary()['outstanding'],10000)
+        self.assertFalse(c.search([('review','=',True)]))
+
+    def test_print_roles_and_company(self):
+        e=self.admit()
+        self.publish(e)
+        result=self.m('result.version','principal').search([],limit=1)
+        for role in self.users:
+            if role not in ('principal','registrar'):
+                for rec in [result,self.section]:
+                    with self.assertRaises(AccessError):
+                        rec.with_user(self.users[role]).print_values()
+        with self.assertRaises(AccessError):
+            result.with_company(self.other).print_values()
+        self.assertIn('82',str(result.print_values()))
+        self.assertFalse(self.m('result.version','principal').with_company(self.other).search([]))
+
+
+class TestPortalPrivacy(SchoolFixture,HttpCase):
+    def test_grants_documents(self):
+        e=self.admit()
+        self.guardian(e)
+        c=self.bill(e)
+        self.publish(e)
+        user=self.users['portal']
+        user.with_context(no_reset_password=True).password='fixture-only'
+        invoice=c.move_id
+        attachment=self.env['ir.attachment'].create(dict(name='Internal.txt',raw=b'internal-only',
+            res_model='gt.school.enrollment',res_id=e.id,type='binary'))
+        self.authenticate(None,None)
+        self.assertNotEqual(self.url_open('/my/school',allow_redirects=False).status_code,200)
+        self.authenticate(user.login,'fixture-only')
+        self.assertIn('My School',self.url_open('/my').text)
+        self.assertIn('82/100',self.url_open('/my/school').text)
+        self.assertNotIn(b'internal-only',self.url_open('/web/content/%s'%attachment.id).content)
+        self.assertNotIn('Meera',self.url_open('/my/invoices/%s'%invoice.id).text)
+        self.assertNotIn('Meera',str(invoice.invoice_line_ids.mapped('name')))
+        self.assertNotIn('Meera',str(invoice.sudo().message_ids.mapped('body')))
+        with self.assertRaises(AccessError):
+            self.m('enrollment','portal').browse(e.id).read(['name'])
+        self.assertFalse(invoice.with_user(user).has_access('read'))
 

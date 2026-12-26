@@ -134,7 +134,7 @@ class Results(models.Model):
         self.ensure_one()
         self.check_access('read')
         return f"{self.enrollment_id.name} · {self.snapshot['exam']} · v{self.revision} · {self.percentage or ''}",[
-            _('Subject'),_('Score'),_('Maximum')],[(i['subject'],i['score'] if i['status']=='scored' else _('Absent'),
+            _('Subject'),_('Score'),_('Maximum')],[(i['subject'],i['score'] if i['status']=='scored' else self.env._('Absent'),
             i['maximum']) for i in self.snapshot['items']]
 
 
