@@ -325,3 +325,51 @@ class TestPortalPrivacy(SchoolFixture,HttpCase):
             self.m('enrollment','portal').browse(e.id).read(['name'])
         self.assertFalse(invoice.with_user(user).has_access('read'))
 
+
+    def test_two_guardians_siblings_and_year_grants(self):
+        first=self.admit()
+        second=self.admit('S-008','Nisha')
+        a=self.guardian(first)
+        self.guardian(second)
+        parent=self.users['portal']
+        alt=new_test_user(self.env, login='second_guardian_http',groups='base.group_portal',
+                            context={'no_reset_password':True},email=parent.email)
+        outsider=new_test_user(self.env,login='other_school_http',groups='base.group_portal',
+            company_id=self.other.id,company_ids=[Command.set(self.other.ids)],
+            context={'no_reset_password':True},email=parent.email)
+        for u in (parent,alt,outsider):
+            u.with_context(no_reset_password=True).password='only-transaction-fixture'
+        def approve(e,account,academic,fees,end='2030-01-01'):
+            grant=self.m('guardian.link','registrar').create(dict(student_id=e.student_id.id,user_id=account.id,
+                partner_id=account.partner_id.id,relationship='Relative',start='2025-01-01',end=end,
+                year_ids=[Command.set(e.year_id.ids)],academic=academic,fees=fees,reason='Reviewed'))
+            grant=grant.with_user(self.users['principal'])
+            grant.action_approve()
+            return grant
+        approve(second,alt,True,False,'2025-12-31')
+        fees=approve(first,alt,False,True)
+        c=self.bill(first)
+        self.pay(c,20000)
+        path='/my/school/'+str(first.id)
+        other='/my/school/'+str(second.id)
+        self.authenticate(alt.login,'only-transaction-fixture')
+        self.assertEqual(self.url_open(other).status_code,404)
+        page=self.url_open(path)
+        self.assertIn('10,000',page.text)
+        self.assertNotIn('Published results',page.text)
+        fees.action_revoke()
+        self.assertEqual(self.url_open(path).status_code,404)
+        approve(first,alt,True,False)
+        page=self.url_open(path)
+        self.assertIn('No published results',page.text)
+        self.assertNotIn('Verified payments',page.text)
+        self.authenticate(outsider.login,'only-transaction-fixture')
+        self.assertEqual(self.url_open(path).status_code,404)
+        self.assertNotIn('My School',self.url_open('/my').text)
+        self.authenticate(parent.login,'only-transaction-fixture')
+        self.assertIn('Nisha',self.url_open(path).text)
+        self.assertIn('Meera',self.url_open(other).text)
+        a.with_user(self.users['principal']).action_revoke()
+        self.assertEqual(self.url_open(path).status_code,404)
+        self.assertEqual(self.url_open(other).status_code,200)
+
