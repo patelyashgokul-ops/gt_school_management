@@ -12,6 +12,7 @@ class TestSchool(TransactionCase):
         cls.users = {}
         for role in 'admin principal registrar finance teacher transport employee portal'.split():
             groups = {'portal':'base.group_portal','employee':'base.group_user'}.get(role,'gt_school_management.group_'+role)
+            if role=='admin': groups+=',base.group_allow_export'
             cls.users[role] = new_test_user(cls.env, login='fixture_'+role, groups=groups,
                 company_id=cls.school.id, company_ids=[Command.set([cls.school.id,cls.other.id])])
 
@@ -34,7 +35,7 @@ class TestSchool(TransactionCase):
                    lambda:foreign.browse(self.grade.id).write({'active':False}),
                    lambda:self.m('grade','employee').search([]),
                    lambda:self.m('event').create({'name':'fake'}),
-                   lambda:self.m('year','teacher').action_close()):
+                   lambda:self.year.with_user(self.users['teacher']).action_close()):
             with self.assertRaises((AccessError,ValidationError,ValueError)):
                 fn()
 
@@ -51,3 +52,4 @@ class TestSchool(TransactionCase):
         grade = self.m('grade').with_company(self.other).create(dict(name='Grade',code='g7'))
         with self.assertRaises((ValidationError,AccessError)):
             self.m('section').create(dict(code='b',year_id=self.year.id,grade_id=grade.id,capacity=1))
+

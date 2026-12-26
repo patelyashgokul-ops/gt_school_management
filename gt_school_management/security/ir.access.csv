@@ -1,0 +1,29 @@
+id,name,model_id,group_id/id,operation,domain
+access_year_,Academic Years,gt.school.year,,crud,"[('company_id','=',company_id)]"
+access_year_a,Academic Years,gt.school.year,group_admin,crud,
+access_year_r,Academic Years,gt.school.year,group_registrar,r,
+access_year_t,Academic Years,gt.school.year,group_teacher,r,
+access_year_f,Academic Years,gt.school.year,group_finance,r,
+access_year_b,Academic Years,gt.school.year,group_transport,r,
+access_year_p,Academic Years,gt.school.year,group_principal,r,
+access_grade_,Grades,gt.school.grade,,crud,"[('company_id','=',company_id)]"
+access_grade_a,Grades,gt.school.grade,group_admin,crud,
+access_grade_r,Grades,gt.school.grade,group_registrar,r,
+access_grade_t,Grades,gt.school.grade,group_teacher,r,
+access_grade_f,Grades,gt.school.grade,group_finance,r,
+access_grade_b,Grades,gt.school.grade,group_transport,r,
+access_grade_p,Grades,gt.school.grade,group_principal,r,
+access_section_,Sections,gt.school.section,,crud,"[('company_id','=',company_id)]"
+access_section_a,Sections,gt.school.section,group_admin,crud,
+access_section_r,Sections,gt.school.section,group_registrar,r,
+access_section_t,Sections,gt.school.section,group_teacher,r,
+access_section_f,Sections,gt.school.section,group_finance,r,
+access_section_b,Sections,gt.school.section,group_transport,r,
+access_section_p,Sections,gt.school.section,group_principal,r,
+access_subject_,Subjects,gt.school.subject,,crud,"[('company_id','=',company_id)]"
+access_subject_a,Subjects,gt.school.subject,group_admin,crud,
+access_subject_t,Subjects,gt.school.subject,group_teacher,r,
+access_subject_p,Subjects,gt.school.subject,group_principal,r,
+access_event_,Audit Events,gt.school.event,,crud,"[('company_id','=',company_id)]"
+access_event_p,Audit Events,gt.school.event,group_principal,r,
+access_event_a,Audit Events,gt.school.event,group_admin,r,
