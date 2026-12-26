@@ -13,8 +13,9 @@ class SchoolPortal(CustomerPortal):
                 website=True, methods=['GET'], readonly=True)
     def school(self, selected=None, **kw):
         values=request.env['gt.school.guardian.link']._family_page(selected)
-        response=(request.render('gt_school_management.family',dict(values,page_name='school'),lazy=False)
-                  if values else request.not_found())
+        response=(request.render('gt_school_management.family',dict(values,page_name='school'))
+                  if values else request.make_response('Not found',status=404))
         response.headers['Cache-Control']='private, no-store, max-age=0'
         response.headers['Referrer-Policy']='no-referrer'
         return response
+
