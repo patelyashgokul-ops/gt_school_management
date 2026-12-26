@@ -182,3 +182,41 @@ class TestSchool(TransactionCase):
         self.assertEqual(versions._latest(e)[0].percentage,'0%')
         self.assertEqual(versions.search_count([]),2)
 
+
+    def promote(self,e):
+        year=self.m('year').create(dict(name='2027-28',code='y8',start='2027-01-01',end='2027-12-31'))
+        grade=self.m('grade').create(dict(name='Grade 8',code='G8',sequence=20))
+        sec=self.m('section').create(dict(year_id=year.id,grade_id=grade.id,code='A',capacity=2))
+        year.action_open()
+        p=self.m('promotion','principal').create(dict(section_id=e.section_id.id,target_id=sec.id,decision='promoted'))
+        p.action_preview()
+        p.action_confirm_promotion()
+        with self.assertRaises(ValidationError): p.action_confirm_promotion()
+        return self.m('enrollment','registrar').search([('previous_id','=',e.id)])
+
+    def test_rollover(self):
+        e=self.admit()
+        self.publish(e)
+        c=self.bill(e)
+        self.pay(c,20000)
+        new=self.promote(e)
+        self.assertEqual(new.student_id,e.student_id)
+        self.assertEqual(c.enrollment_id,e)
+        self.assertEqual(self.m('charge','finance').search_count([]),1)
+        next_bill=self.bill(new,32000)
+        self.assertEqual(sum(x._summary()['outstanding'] for x in (c,next_bill)),42000)
+        self.year.action_close()
+        self.pay(c,10000)
+        self.assertEqual(sum(x._summary()['outstanding'] for x in (c,next_bill)),32000)
+        self.assertEqual(self.m('result.version','principal')._latest(e)[0].percentage,'82%')
+
+    def test_bus(self):
+        route=self.m('route').create(dict(name='Blue',capacity=1,user_id=self.users['transport'].id))
+        stop=self.m('stop').create(dict(name='Park',sequence=1,route_id=route.id))
+        e=self.admit()
+        other=self.admit('S-008')
+        v=dict(route_id=route.id,stop_id=stop.id,enrollment_id=e.id,direction='return',start=e.start,end=e.end)
+        rider=self.m('rider','registrar').create(v)
+        with self.assertRaises(ValidationError):
+            self.m('rider','registrar').create(dict(v,enrollment_id=other.id))
+        self.assertEqual(rider.with_user(self.users['transport']).name,'Meera')

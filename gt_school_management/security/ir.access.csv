@@ -89,3 +89,19 @@ access_mark_t,Mark Entry,gt.school.mark,group_teacher,ru,"[('subject_id.teacher_
 access_result_version_,Published Results,gt.school.result.version,,crud,"[('company_id','=',company_id)]"
 access_result_version_p,Published Results,gt.school.result.version,group_principal,r,
 access_result_version_r,Published Results,gt.school.result.version,group_registrar,r,
+access_route_,Bus Routes,gt.school.route,,crud,"[('company_id','=',company_id)]"
+access_route_a,Bus Routes,gt.school.route,group_admin,cru,
+access_route_p,Bus Routes,gt.school.route,group_principal,r,
+access_route_r,Bus Routes,gt.school.route,group_registrar,r,
+access_route_b,Bus Routes,gt.school.route,group_transport,r,"[('user_id','=',user.id)]"
+access_stop_,Stops,gt.school.stop,,crud,"[('company_id','=',company_id)]"
+access_stop_a,Stops,gt.school.stop,group_admin,cr,
+access_stop_p,Stops,gt.school.stop,group_principal,r,
+access_stop_r,Stops,gt.school.stop,group_registrar,r,
+access_stop_b,Stops,gt.school.stop,group_transport,r,"[('route_id.user_id','=',user.id)]"
+access_rider_,Passengers,gt.school.rider,,crud,"[('company_id','=',company_id)]"
+access_rider_r,Passengers,gt.school.rider,group_registrar,cru,
+access_rider_p,Passengers,gt.school.rider,group_principal,r,
+access_rider_b,Passengers,gt.school.rider,group_transport,r,"[('route_id.user_id','=',user.id)]"
+access_promotion_,Promotion Review,gt.school.promotion,,crud,"[('company_id','=',company_id)]"
+access_promotion_p,Promotion Review,gt.school.promotion,group_principal,cru,
