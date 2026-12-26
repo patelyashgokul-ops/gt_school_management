@@ -3,7 +3,7 @@ from odoo import api, models, Command, _
 from odoo.exceptions import AccessError
 from .core import F, link, choices, require, MODULE
 
-TOTALS = ('billed','cash','pending','adjustments','outstanding','overdue','credit')
+TOTALS = ('billed','cash','pending','adjustments','outstanding','overdue','credit','writeoff','refund','unclassified')
 
 
 def finance(rec):
@@ -98,7 +98,7 @@ class Charge(models.Model):
     _inherit = 'gt.school.base'
     _rec_name = 'enrollment_id'
     _managed = True
-    _mutable = ('reason',)
+    _mutable = ('reason','owner_id')
     enrollment_id = link('enrollment',readonly=True)
     year_id = F.Many2one(related='enrollment_id.year_id',store=True)
     plan_id = link('plan',readonly=True)
@@ -115,7 +115,37 @@ class Charge(models.Model):
     outstanding = F.Monetary(compute='_amounts')
     overdue = F.Monetary(compute='_amounts')
     credit = F.Monetary(compute='_amounts',string='Unapplied credit')
-    review = F.Boolean(compute='_amounts')
+    writeoff = F.Monetary(compute='_amounts',string='Write-offs')
+    refund = F.Monetary(compute='_amounts',string='Refunds paid')
+    unclassified = F.Monetary(compute='_amounts',string='Other allocations')
+    review = F.Boolean(compute='_amounts', search='_search_review')
+    owner_id = F.Many2one('res.users',string='Override finance owner',ondelete='restrict')
+
+    def _before(self, vals):
+        finance(self)
+        if vals.get('owner_id'):
+            user=self.env['res.users'].sudo().browse(vals['owner_id'])
+            require(user.active and self.company_id in user.company_ids and user.has_group(MODULE+'group_finance')
+                    and user.has_group('account.group_account_invoice'), _('Choose an authorized finance owner.'))
+
+    def _search_review(self, operator, value):
+        finance(self)
+        if operator not in ('in','not in','=','!='):
+            return NotImplemented
+        flag = True in value if isinstance(value,(tuple,list,set)) else bool(value)
+        rows=self.search([('company_id','=',self.env.company.id)]).filtered(lambda c:c._summary()['review'])
+        return [('id','in' if flag != (operator in ('!=','not in')) else 'not in',rows.ids)]
+
+    def action_receipts(self):
+        self.ensure_one()
+        self.check_access('read')
+        finance(self)
+        return dict(type='ir.actions.act_window',name=_('Unallocated payer receipts (all children)'),
+            res_model='account.move.line',view_mode='list,form',domain=[
+                ('company_id','=',self.company_id.id),('partner_id','=',self.move_id.commercial_partner_id.id),
+                ('account_type','=','asset_receivable'),('parent_state','=','posted'),
+                ('amount_residual','<',0),'|',('move_id.origin_payment_id','!=',False),
+                ('move_id.statement_line_id','!=',False)])
     _charge_key = models.Constraint('UNIQUE(enrollment_id,category,period)', 'Duplicate charge.')
 
     def _invoice(self):
@@ -166,21 +196,41 @@ class Charge(models.Model):
         if m.state=='posted':
             vals.update(billed=m.amount_total,outstanding=m.amount_residual,
                         overdue=sum(self._due_lines(self._today()).mapped('amount_residual')))
-            for partial, amount, other in m._get_reconciled_invoices_partials()[0]:
+            currency=self.currency_id
+            for partial, _, other in m._get_reconciled_invoices_partials()[0]:
                 move = other.move_id
                 pay = move.origin_payment_id
+                allocated = partial.amount
                 if move.move_type=='out_refund':
-                    key='adjustments'
-                elif move.statement_line_id:
-                    key='cash'
-                elif pay and pay.payment_type=='inbound' and pay.currency_id==self.currency_id and not pay._seek_for_lines()[2]:
-                    key='cash' if pay.is_matched else 'pending'
+                    vals['adjustments']+=allocated
+                elif pay and pay.payment_type=='inbound' and pay.currency_id==currency:
+                    liquidity, counterpart, differences = pay._seek_for_lines()
+                    if differences:
+                        # Only split the payment when the complete counterpart belongs to this invoice.
+                        if (len(counterpart)!=1 or len(counterpart.matched_debit_ids)!=1
+                                or not counterpart.reconciled or currency.compare_amounts(pay.amount,allocated)>0):
+                            vals['unclassified']+=allocated
+                            continue
+                        vals['writeoff']+=currency.round(allocated-pay.amount)
+                        allocated=pay.amount
+                    vals['cash' if pay.is_matched else 'pending']+=allocated
+                elif move.statement_line_id and move.statement_line_id.amount>0 and (
+                        len(move.line_ids)==2 and currency.compare_amounts(move.statement_line_id.amount,allocated)==0):
+                    vals['cash']+=allocated
                 else:
-                    vals['review']=True
-                    key='adjustments'
-                vals[key]+=partial.amount
-            vals['credit']=sum(m.reversal_move_ids.filtered(lambda r:r.state=='posted').mapped('amount_residual'))
-            vals['review'] |= bool(vals['credit'] or vals['pending'])
+                    vals['unclassified']+=allocated
+            credits=m.reversal_move_ids.filtered(lambda r:r.state=='posted' and r.move_type=='out_refund')
+            vals['credit']=sum(credits.mapped('amount_residual'))
+            for credit in credits:
+                for partial, _, other in credit._get_reconciled_invoices_partials()[0]:
+                    payment=other.move_id.origin_payment_id
+                    if payment and payment.payment_type=='outbound':
+                        if payment.is_matched and payment.currency_id==currency and not payment._seek_for_lines()[2]:
+                            vals['refund']+=partial.amount
+                        else:
+                            vals['review']=True
+            vals['review'] |= bool(vals['credit'] or vals['pending'] or vals['unclassified']
+                or any(p.state in ('paid','reconciled') and not p.move_id for p in m.matched_payment_ids))
         return vals
 
     def _amounts(self):
@@ -214,7 +264,9 @@ class Move(models.Model):
 
     def _post(self, soft=True):
         self._school_check()
-        return super()._post(soft=soft)
+        posted=super()._post(soft=soft)
+        posted._school_check()
+        return posted
 
     def copy_data(self, default=None):
         if bindings(self) and not (default and default.get('move_type')=='out_refund' and
@@ -253,8 +305,28 @@ class MoveLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        with self.env.cr.savepoint(flush=False):
-            lines = super().create(vals_list)
-            if bindings(lines.move_id):
-                raise AccessError(_('School invoice lines are frozen.'))
-        return lines
+        moves=self.env['account.move'].browse([v.get('move_id') or self.env.context.get('default_move_id')
+                                               for v in vals_list if v.get('move_id') or self.env.context.get('default_move_id')])
+        if bindings(moves):
+            raise AccessError(_('School invoice lines are frozen.'))
+        return super().create(vals_list)
+
+
+class Partial(models.Model):
+    _inherit = 'account.partial.reconcile'
+
+    def _school_access(self, lines):
+        for doc in bindings(lines.move_id | lines.move_id.reversed_entry_id):
+            finance(doc.charge_id.with_env(self.env))
+            require(doc.company_id==self.env.company, _('Switch to the invoicing school.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines=self.env['account.move.line'].browse([v[k] for v in vals_list
+            for k in ('debit_move_id','credit_move_id') if v.get(k)])
+        self._school_access(lines)
+        return super().create(vals_list)
+
+    def unlink(self):
+        self._school_access(self.debit_move_id | self.credit_move_id)
+        return super().unlink()

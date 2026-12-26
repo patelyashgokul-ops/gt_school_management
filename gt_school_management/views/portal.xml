@@ -35,7 +35,10 @@
          <dt class="col-7">Billed</dt><dd class="col-5" t-out="a['billed']"/>
          <dt class="col-7">Verified payments</dt><dd class="col-5" t-out="a['cash']"/>
          <dt class="col-7">Pending</dt><dd class="col-5" t-out="a['pending']"/>
-         <dt class="col-7">Adjustments</dt><dd class="col-5" t-out="a['adjustments']"/>
+         <dt class="col-7">Write-offs</dt><dd class="col-5" t-out="a['writeoff']"/>
+         <dt class="col-7">Refunds paid</dt><dd class="col-5" t-out="a['refund']"/>
+         <dt class="col-7">Other allocations</dt><dd class="col-5" t-out="a['unclassified']"/>
+         <dt class="col-7">Applied credits</dt><dd class="col-5" t-out="a['adjustments']"/>
          <dt class="col-7">Unused credit</dt><dd class="col-5" t-out="a['credit']"/>
          <dt class="col-7">Outstanding</dt><dd class="col-5 fw-bold" t-out="a['outstanding']"/>
          <dt class="col-7">Overdue</dt><dd class="col-5" t-out="a['overdue']"/>

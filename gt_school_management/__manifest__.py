@@ -1,6 +1,6 @@
 {
     "name": "School Management System",
-    "version": "20.0.9.0.0",
+    "version": "20.0.10.0.0",
     "summary": "Annual enrollment, classroom, billing and family records",
     "category": "Education",
     "author": "Golok Technology",

@@ -1023,6 +1023,9 @@
                 <field name="outstanding" />
                 <field name="overdue" />
                 <field name="credit" />
+                        <field name="writeoff" />
+                        <field name="refund" />
+                        <field name="unclassified" />
             </list>
         </field>
     </record>
@@ -1032,6 +1035,7 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <button type="object" name="action_receipts" string="Unallocated Payer Receipts" />
                     <button type="object" name="action_replace" string="Replace" groups="gt_school_management.group_finance" class="btn-primary" />
                 </header>
                 <sheet>
@@ -1048,7 +1052,11 @@
                         <field name="outstanding" />
                         <field name="overdue" />
                         <field name="credit" />
+                        <field name="writeoff" />
+                        <field name="refund" />
+                        <field name="unclassified" />
                         <field name="review" />
+                        <field name="owner_id" />
                         <field name="reason" />
                         <field name="company_id" readonly="1" />
                     </group>
@@ -1060,7 +1068,7 @@
         <field name="name">gt.school.charge.search</field>
         <field name="model">gt.school.charge</field>
         <field name="arch" type="xml">
-            <search>
+            <search><filter name="exceptions" string="Needs Finance Review" domain="[('review','=',True)]"/>
                 <field name="enrollment_id" />
                 <field name="year_id" />
                 <field name="move_id" />
